@@ -41,5 +41,8 @@ cat "$ROOT/installer/launcher.sh" > "$OUTPUT"
 tar -czf - -C "$STAGE" \
     installer overfogctl lib config etc luci-app-overfog-manager manifest.json checksums.sha256 >> "$OUTPUT"
 chmod 0755 "$OUTPUT"
-sha256sum "$OUTPUT" > "$OUTPUT.sha256"
+(
+    cd "$(dirname -- "$OUTPUT")"
+    sha256sum "$(basename -- "$OUTPUT")"
+) > "$OUTPUT.sha256"
 echo "Built $OUTPUT"

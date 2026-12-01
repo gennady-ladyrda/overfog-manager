@@ -16,7 +16,7 @@ cleanup() {
 trap cleanup 0 1 2 15
 
 tail -n +"$payload_line" "$self" | tar -xzf - -C "$tmp_dir"
-exec sh "$tmp_dir/installer/install.sh" "$@"
+sh "$tmp_dir/installer/install.sh" "$@"
 
-exit 0
+exit $?
 __OVERFOG_PAYLOAD_BELOW__

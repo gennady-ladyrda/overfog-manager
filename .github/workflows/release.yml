@@ -48,8 +48,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          set -- --generate-notes
+          case "$GITHUB_REF_NAME" in
+            *-*) set -- --prerelease --notes-from-tag ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" "$@" \
             dist/overfog-manager-installer.run \
             dist/overfog-manager-installer.run.sha256 \
-            --generate-notes \
             --title "Overfog Manager $GITHUB_REF_NAME"
