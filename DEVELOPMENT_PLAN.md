@@ -72,3 +72,7 @@ implemented or awaiting external confirmation, `[ ]` not implemented.
 Mark an item `[x]` only when code and relevant tests exist. Use `[~]` when
 implementation is incomplete or depends on a router-side confirmation. Record
 new commands and assumptions in `ARCHITECTURE.md` and `PROJECT_STATE.md`.
+
+## Multi-endpoint HAPP import
+
+Implemented and locally verified single-endpoint compatibility, multi-endpoint imports, and rejection of profile-name collisions. Deployment, isolated import, candidate checks, and LuCI template parsing passed on Beryl AX. Authenticated browser upload and live VPN connectivity through the new profiles remain to be verified.

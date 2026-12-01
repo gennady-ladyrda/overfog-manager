@@ -273,9 +273,12 @@ $cooldowns
 EOF
 }
 
-watchdog_prune_automatic_backups() {
+watchdog_prune_automatic_backups() (
     directory="$WATCHDOG_AUTOMATIC_BACKUP_DIR"
     [ -d "$directory" ] || return 0
+    acquire_operation_lock || return 0
+    trap release_operation_lock 0
+    trap 'exit 1' 1 2 15
 
     latest=""
     for file in "$directory"/*.config.json; do
@@ -293,4 +296,4 @@ watchdog_prune_automatic_backups() {
         base="${file%.config.json}"
         rm -f "$file" "$base.active-profile" "$base.metadata.json"
     done
-}
+)

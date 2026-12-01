@@ -1,5 +1,5 @@
 <%+header%>
-<% local token = form_token or "" %>
+<% local token = form_token or ""; local pcdata = require("luci.xml").pcdata %>
 
 <style type="text/css">
   #overfog-operation-overlay { align-items: center; background: rgba(0, 0, 0, .45); color: #fff; display: none; inset: 0; justify-content: center; position: fixed; text-align: center; z-index: 10000; }
@@ -20,14 +20,14 @@
   <div class="cbi-section">
     <h3><%:Current status%></h3>
     <table class="table">
-      <tr><th><%:VPN configuration%></th><td><%=doctor.config_valid and "OK" or "ERROR"%></td><th><%:Active profile%></th><td><%=luci.util.pcdata(doctor.active_profile or "-")%></td></tr>
+      <tr><th><%:VPN configuration%></th><td><%=doctor.config_valid and "OK" or "ERROR"%></td><th><%:Active profile%></th><td><%=pcdata(doctor.active_profile or "-")%></td></tr>
       <tr><th><%:sing-box%></th><td><%=doctor.process_running and "Running" or "Stopped"%></td><th><%:tun0%></th><td><%=doctor.tun0 and "Up" or "Down"%></td></tr>
-      <tr><th><%:Internet%></th><td><%=doctor.connectivity and "Available" or "Unavailable"%></td><th><%:Exit IP%></th><td><%=luci.util.pcdata((doctor.exit_ip and doctor.exit_ip.value) or "-")%></td></tr>
+      <tr><th><%:Internet%></th><td><%=doctor.connectivity and "Available" or "Unavailable"%></td><th><%:Exit IP%></th><td><%=pcdata((doctor.exit_ip and doctor.exit_ip.value) or "-")%></td></tr>
     </table>
   </div>
 
   <% if action_output and action_output ~= "" then %>
-  <div class="cbi-section"><h3><%:Last operation%></h3><pre><%=luci.util.pcdata(action_output)%></pre></div>
+  <div class="cbi-section"><h3><%:Last operation%></h3><pre><%=pcdata(action_output)%></pre></div>
   <% end %>
 
   <div class="cbi-section">
@@ -37,15 +37,15 @@
       <tr><th><%:Name%></th><th><%:Country%></th><th><%:Server%></th><th><%:Port%></th><th><%:Actions%></th></tr>
       <% for _, profile in ipairs(profile_list) do %>
       <tr>
-        <td><% if profile.active then %><strong>* </strong><% end %><%=luci.util.pcdata(profile.name or "-")%></td>
-        <td><%=luci.util.pcdata(profile.country or "-")%></td>
-        <td><%=luci.util.pcdata(profile.server or "-")%></td>
-        <td><%=luci.util.pcdata(tostring(profile.port or "-"))%></td>
+        <td><% if profile.active then %><strong>* </strong><% end %><%=pcdata(profile.name or "-")%></td>
+        <td><%=pcdata(profile.country or "-")%></td>
+        <td><%=pcdata(profile.server or "-")%></td>
+        <td><%=pcdata(tostring(profile.port or "-"))%></td>
         <td>
-          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="test" /><input type="hidden" name="profile" value="<%=luci.util.pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-apply" type="submit" value="<%:Test%>" /></form>
+          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="test" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-apply" type="submit" value="<%:Test%>" /></form>
           <% if not profile.active then %>
-          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="switch" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=luci.util.pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Switch%>" onclick="return confirm('<%:Switch profile and restart sing-box?%>');" /></form>
-          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="profile-delete" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=luci.util.pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-remove" type="submit" value="<%:Delete%>" onclick="return confirm('<%:Delete this profile and any rollback backups that restore it? This cannot be undone.%>');" /></form>
+          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="switch" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Switch%>" onclick="return confirm('<%:Switch profile and restart sing-box?%>');" /></form>
+          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="profile-delete" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-remove" type="submit" value="<%:Delete%>" onclick="return confirm('<%:Delete this profile and any rollback backups that restore it? This cannot be undone.%>');" /></form>
           <% end %>
         </td>
       </tr>
@@ -56,9 +56,9 @@
 
   <div class="cbi-section"><details>
     <summary><strong><%:Add profile%></strong></summary>
-    <p><%:Upload a HAPP/Xray JSON file or paste its contents. The profile is validated and added without activating it.%></p>
+    <p><%:Upload a HAPP/Xray JSON file or paste its contents. Each supported VLESS+REALITY endpoint is imported as a profile without activating it.%></p>
     <form method="post" enctype="multipart/form-data">
-      <input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="import" />
+      <input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="import" />
       <p><label><%:JSON file%> <input type="file" name="happ_file" accept="application/json,.json" /></label></p>
       <p><%:Or paste JSON:%></p><textarea name="happ_json" rows="8" cols="80" placeholder="{ ... }"></textarea>
       <p><label><%:Country (optional)%> <input type="text" name="country" placeholder="FI" /></label></p>
@@ -73,19 +73,19 @@
     <% if watchdog_profiles and #watchdog_profiles > 0 then %>
     <ol>
       <% for index, item in ipairs(watchdog_profiles) do %>
-      <li><%=luci.util.pcdata(item.name or "")%>
-        <% if index > 1 then %><form method="post" style="display:inline"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=luci.util.pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="up" /><input class="cbi-button" type="submit" value="↑" title="<%:Move up%>" /></form><% end %>
-        <% if index < #watchdog_profiles then %><form method="post" style="display:inline"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=luci.util.pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="down" /><input class="cbi-button" type="submit" value="↓" title="<%:Move down%>" /></form><% end %>
-        <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-remove" /><input type="hidden" name="profile" value="<%=luci.util.pcdata(item.name or "")%>" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Exclude%>" /></form>
+      <li><%=pcdata(item.name or "")%>
+        <% if index > 1 then %><form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="up" /><input class="cbi-button" type="submit" value="↑" title="<%:Move up%>" /></form><% end %>
+        <% if index < #watchdog_profiles then %><form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="down" /><input class="cbi-button" type="submit" value="↓" title="<%:Move down%>" /></form><% end %>
+        <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-remove" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Exclude%>" /></form>
       </li>
       <% end %>
     </ol>
     <% else %><p><%:No fallback profiles configured.%></p><% end %>
     <% if available_watchdog_profiles and #available_watchdog_profiles > 0 then %>
-    <form method="post"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-add" /><select name="profile"><% for _, item in ipairs(available_watchdog_profiles) do %><option value="<%=luci.util.pcdata(item.name or "")%>"><%=luci.util.pcdata(item.name or "")%></option><% end %></select> <input class="cbi-button cbi-button-apply" type="submit" value="<%:Add to failover%>" /></form>
+    <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-add" /><select name="profile"><% for _, item in ipairs(available_watchdog_profiles) do %><option value="<%=pcdata(item.name or "")%>"><%=pcdata(item.name or "")%></option><% end %></select> <input class="cbi-button cbi-button-apply" type="submit" value="<%:Add to failover%>" /></form>
     <% end %>
     <form method="post">
-      <input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-configure" />
+      <input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-configure" />
       <p><label><%:Watchdog state%>
         <select name="watchdog_enabled"><option value="0"<%=watchdog_config.enabled and "" or " selected"%>><%:Disabled%></option><option value="1"<%=watchdog_config.enabled and " selected" or ""%>><%:Enabled%></option></select>
       </label></p>
@@ -98,13 +98,13 @@
 
   <div class="cbi-section"><details>
     <summary><strong><%:Diagnostics%></strong></summary>
-    <pre><%=luci.util.pcdata(doctor_json or "{}")%></pre>
+    <pre><%=pcdata(doctor_json or "{}")%></pre>
   </details></div>
 
   <div class="cbi-section"><details>
     <summary><strong><%:Recovery%></strong></summary>
     <p><%:Rollback restores the latest managed known-good configuration.%></p>
-    <form method="post"><input type="hidden" name="token" value="<%=luci.util.pcdata(token)%>" /><input type="hidden" name="action" value="rollback" /><input type="hidden" name="confirm" value="1" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Rollback%>" onclick="return confirm('<%:Restore the latest backup and restart sing-box?%>');" /></form>
+    <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="rollback" /><input type="hidden" name="confirm" value="1" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Rollback%>" onclick="return confirm('<%:Restore the latest backup and restart sing-box?%>');" /></form>
   </details></div>
 </div>
 

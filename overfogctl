@@ -430,41 +430,68 @@ cmd_import() {
     valid_profile_name "$NAME" ||
         die "Import remarks produced an unsafe profile name"
 
-    mkdir -p "$PROFILE_DIR"
-    chmod 700 "$PROFILE_DIR"
-    TARGET="$PROFILE_DIR/$NAME.json"
-    [ ! -e "$TARGET" ] ||
-        die "Profile already exists: $NAME"
-
     acquire_operation_lock ||
         die "Another profile, switch, rollback, or watchdog operation is already running"
+    IMPORT_DIR=
+    IMPORT_COMMITTED=0
     cleanup_import() {
-        rm -f "${TMP:-}"
+        if [ -n "$IMPORT_DIR" ]; then
+            if [ "$IMPORT_COMMITTED" -eq 0 ]; then
+                for staged in "$IMPORT_DIR"/profiles/*.json; do
+                    [ -f "$staged" ] || continue
+                    target="$PROFILE_DIR/${staged##*/}"
+                    if [ "$staged" -ef "$target" ]; then
+                        rm -f "$target"
+                    fi
+                done
+            fi
+            rm -rf "$IMPORT_DIR"
+        fi
         release_operation_lock
     }
-    trap cleanup_import 0 1 2 15
+    trap cleanup_import 0
+    trap 'exit 1' 1 2 15
 
-    TMP="${TMPDIR:-/tmp}/overfog-import-$$.json"
-    import_happ_profile "$INPUT" "$NAME" "$COUNTRY" "$TMP" || {
-        rm -f "$TMP"
+    umask 077
+    mkdir -p "$PROFILE_DIR" && chmod 700 "$PROFILE_DIR" ||
+        die "Cannot prepare profile directory"
+    IMPORT_DIR="$(mktemp -d "$PROFILE_DIR/.import.XXXXXX")" ||
+        die "Cannot create import staging directory"
+    mkdir "$IMPORT_DIR/profiles" || die "Cannot prepare import staging directory"
+    import_happ_profiles "$INPUT" "$NAME" "$COUNTRY" "$IMPORT_DIR/batch.json" ||
         die "Invalid or unsupported HAPP/Xray VLESS+REALITY file"
-    }
-    validate_profile "$TMP" || {
-        rm -f "$TMP"
-        die "Imported profile is incomplete"
-    }
 
-    mv "$TMP" "$TARGET" || {
-        rm -f "$TMP"
-        die "Cannot store imported profile"
-    }
-    chmod 600 "$TARGET"
-    watchdog_profile_order_add "$NAME" ||
-        echo "WARNING: profile was imported but could not be added to watchdog order" >&2
+    COUNT="$(jq -r length "$IMPORT_DIR/batch.json")" ||
+        die "Cannot read imported profiles"
+    INDEX=0
+    while [ "$INDEX" -lt "$COUNT" ]; do
+        IMPORT_NAME="$(jq -r --argjson index "$INDEX" '.[$index].name' "$IMPORT_DIR/batch.json")" ||
+            die "Cannot read imported profile name"
+        valid_profile_name "$IMPORT_NAME" || die "Invalid imported profile name"
+        TARGET="$PROFILE_DIR/$IMPORT_NAME.json"
+        [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] ||
+            die "Profile already exists: $IMPORT_NAME"
+        STAGED="$IMPORT_DIR/profiles/$IMPORT_NAME.json"
+        jq -e --argjson index "$INDEX" '.[$index]' "$IMPORT_DIR/batch.json" > "$STAGED" ||
+            die "Cannot prepare imported profile"
+        validate_profile "$STAGED" || die "Imported profile is incomplete"
+        INDEX=$((INDEX + 1))
+    done
+
+    for STAGED in "$IMPORT_DIR"/profiles/*.json; do
+        ln "$STAGED" "$PROFILE_DIR/${STAGED##*/}" ||
+            die "Cannot store imported profile"
+    done
+    IMPORT_COMMITTED=1
+
+    jq -r '.[].name' "$IMPORT_DIR/batch.json" | while IFS= read -r IMPORT_NAME; do
+        watchdog_profile_order_add "$IMPORT_NAME" ||
+            echo "WARNING: profile was imported but could not be added to watchdog order" >&2
+        echo "Profile imported: $IMPORT_NAME"
+        echo "File: $PROFILE_DIR/$IMPORT_NAME.json"
+    done
     trap - 0 1 2 15
     cleanup_import
-    echo "Profile imported: $NAME"
-    echo "File: $TARGET"
 }
 
 doctor_result() {
@@ -706,6 +733,7 @@ cmd_watchdog_monitor_once() {
     watchdog_state_init ||
         die "Cannot initialize watchdog state"
 
+    watchdog_prune_automatic_backups
     ACTIVE="$(active_profile)"
     STATE_ACTIVE="$(watchdog_state_profile 2>/dev/null || true)"
     FAILURES="$(watchdog_state_failures 2>/dev/null || echo 0)"
@@ -754,6 +782,7 @@ cmd_watchdog_monitor_once() {
         COOLDOWNS="$(watchdog_cooldown_profile "$COOLDOWNS" "$candidate" "$UNTIL")"
     done
 
+    watchdog_prune_automatic_backups
     watchdog_state_write "$ACTIVE" "$FAILURES" "$COOLDOWNS" ||
         die "Cannot write watchdog state"
     echo "Watchdog: no healthy candidate for $ACTIVE" >&2

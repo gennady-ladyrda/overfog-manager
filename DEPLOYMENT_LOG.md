@@ -363,3 +363,33 @@ leaving submitted fields enabled. The corrected view was deployed with the
 prior version saved under `overfog-manager-deploy/20260927-overlay-submit`;
 uhttpd was reloaded only. Doctor remained healthy with `Singapur` active and
 `active_config_match: true`.
+
+## 2026-12-02 — multi-endpoint HAPP import
+
+The CLI, import library, and LuCI template were deployed with a backup under
+`/etc/sing-box/backups/overfog-manager-deploy/multi-endpoint.EnJcbN`.
+The router imported a fresh HAPP export in a private temporary directory and
+validated both numbered profiles using `sing-box check`. The LuCI template
+parsed successfully. The temporary profiles were cleaned up and the live
+sing-box config and active-profile marker matched their pre-test checksums.
+Authenticated browser upload and live VPN connectivity remain unverified.
+
+## 2026-12-02 — sing-box REALITY compatibility update
+
+Installed only sing-box 1.14.6-r0 on Beryl AX. The first attempt filled
+flash before APK could record the transaction. Moving the staged packages
+and temporary binary backup to RAM allowed APK to finish and record the
+upgrade. The prior 1.12.17-r1 package and service settings are retained in
+`/etc/sing-box/backups/sing-box-upgrade.OjgCpg`.
+The shared CLI switched to `Germaniya_Premium_2`. Doctor confirmed valid
+configuration, a running process, tun0, matching active profile, successful
+connectivity, and a valid exit IPv4. Temporary files were removed.
+
+## 2026-12-02 — temporary file cleanup and watchdog retention
+
+Removed the temporary release downloads, APK-generated configuration
+copies, and upgrade diagnostics. Preserved the package and configuration
+needed for rollback. Pruned 2,959 automatic snapshots to one recovery pair.
+Deployed watchdog pruning for failed as well as successful failover cycles
+under the shared operation lock. The previous manager files are saved in
+`overfog-manager-deploy/watchdog-retention.HflMnF`.

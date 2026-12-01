@@ -1,6 +1,6 @@
 #!/bin/sh
 
-import_happ_profile() {
+import_happ_profiles() {
     input="$1"
     name="$2"
     country="$3"
@@ -9,49 +9,68 @@ import_happ_profile() {
     jq -e \
         --arg name "$name" \
         --arg country "$country" '
-        ([.outbounds[] | select(.protocol == "vless")] | length) as $count
-        | if $count != 1 then
-            error("expected exactly one VLESS outbound")
-          else
-            ([.outbounds[] | select(.protocol == "vless")][0]) as $source
-            | ($source.settings.vnext[0]) as $server
-            | ($server.users[0]) as $user
-            | ($source.streamSettings.realitySettings) as $reality
-            | if ($server.address | type) != "string"
+        [
+          .outbounds[]
+          | select(.protocol == "vless")
+          | select((.streamSettings.security // "reality") == "reality")
+          | (.streamSettings.network // "tcp") as $network
+          | select($network == "tcp" or $network == "raw")
+          | select(.streamSettings.realitySettings | type == "object")
+          | . as $source
+          | .settings.vnext[]
+          | . as $server
+          | ($server.users[0]) as $user
+          | ($source.streamSettings.realitySettings) as $reality
+          | (if ($reality.password // "") != "" then $reality.password
+             else $reality.publicKey
+             end) as $public_key
+          | if ($server.address | type) != "string"
               or ($server.port | type) != "number"
               or ($user.id | type) != "string"
               or ($reality.serverName | type) != "string"
-              or ($reality.publicKey | type) != "string"
+              or ($public_key | type) != "string"
+              or $public_key == ""
               or ($reality.shortId | type) != "string"
-              then error("HAPP VLESS/REALITY fields are incomplete")
-              else {
-                name: $name,
-                country: $country,
-                outbound: {
-                  type: "vless",
-                  tag: "overfog",
-                  server: $server.address,
-                  server_port: $server.port,
-                  uuid: $user.id,
-                  flow: ($user.flow // ""),
-                  tls: {
+            then error("HAPP VLESS/REALITY fields are incomplete")
+            else {
+              name: $name,
+              country: $country,
+              outbound: {
+                type: "vless",
+                tag: "overfog",
+                server: $server.address,
+                server_port: $server.port,
+                uuid: $user.id,
+                flow: ($user.flow // ""),
+                tls: {
+                  enabled: true,
+                  server_name: $reality.serverName,
+                  utls: {
                     enabled: true,
-                    server_name: $reality.serverName,
-                    utls: {
-                      enabled: true,
-                      fingerprint: ($reality.fingerprint // "")
-                    },
-                    reality: {
-                      enabled: true,
-                      public_key: $reality.publicKey,
-                      short_id: $reality.shortId
-                    }
+                    fingerprint: ($reality.fingerprint // "")
+                  },
+                  reality: {
+                    enabled: true,
+                    public_key: $public_key,
+                    short_id: $reality.shortId
                   }
                 }
               }
-              end
+            }
+            end
+        ]
+        | reduce .[] as $profile ([];
+            if any(.[]; .outbound == $profile.outbound) then .
+            else . + [$profile]
+            end
+          )
+        | if length == 0 then error("no supported VLESS/REALITY TCP outbound")
+          elif length == 1 then .
+          else
+            to_entries
+            | map(.value.name += ("_" + ((.key + 1) | tostring)) | .value)
           end
-    ' "$input" > "$output"
+    ' "$input" > "$output" 2>/dev/null
 }
 
 derive_happ_profile_name() {

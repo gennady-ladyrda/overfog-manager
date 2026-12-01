@@ -230,3 +230,13 @@ backups, and sing-box/profile backups are outside its cleanup scope. GitHub
 Release automation is now present in `.github/workflows/release.yml`, with
 online/offline instructions in `RELEASE.md`. Release `v0.1.2` is published and
 verified on GitHub with the installer and its SHA-256 checksum attached.
+
+## Multi-endpoint HAPP import
+
+The local import accepts multiple VLESS+REALITY TCP endpoints in one HAPP export. It assigns numbered profile names in export order and preserves existing profiles and the active configuration. Local checks passed with a sanitized three-endpoint test and a fresh two-endpoint export. The CLI, import library, and LuCI template were deployed to Beryl AX on 2026-12-02. The fresh export produced two profiles in an isolated router directory and both candidate configurations passed sing-box checks. The LuCI template parsed successfully. Authenticated browser upload and live VPN connectivity through the new profiles remain unverified.
+
+## REALITY compatibility verification
+
+Both fresh German profiles returned HTTP 200 on Beryl AX through an isolated sing-box 1.14.6 musl probe. The installed 1.12.17 rejected both with a REALITY verification error. Version 1.14.6 accepted the live configuration in `sing-box check`. The installed package and active service were unchanged. The importer now also accepts Xray’s `password` alias for `publicKey`.
+
+The router now runs sing-box 1.14.6-r0. The CLI switched successfully to `Germaniya_Premium_2`, and Doctor confirmed VPN connectivity and a valid exit IPv4.

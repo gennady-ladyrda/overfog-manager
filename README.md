@@ -13,7 +13,7 @@ prototype in [`overfogctl`](overfogctl). It supports:
 - `switch PROFILE` (router only)
 - `rollback` (router only)
 - `doctor [--json]` (read-only)
-- `import FILE [--country COUNTRY]` (does not activate the profile)
+- `import FILE [--country COUNTRY]` (adds profiles without activating them)
 - `watchdog config`, `watchdog configure`, `watchdog state`, `watchdog profiles`,
   `watchdog profile-add`, `watchdog profile-remove`, `watchdog profile-move`,
   `watchdog once`, and `watchdog monitor`
@@ -45,8 +45,14 @@ and `ip` dependencies when run against the router.
 ## Planned work
 
 Rollback is available as a separate command and is also used automatically by
-`switch`. HAPP/Xray import derives a safe profile name from `remarks` and does
-not activate the imported profile.
+`switch`. HAPP/Xray import derives profile names from `remarks` and supports VLESS+REALITY
+over TCP. Each distinct supported outbound becomes a separate profile. A
+single profile keeps the derived name. A multi-endpoint export receives suffixes
+`_1`, `_2`, and so on in export order. If any target name already exists,
+the import fails before installing any profiles. The importer accepts both the Xray
+`password` field and its older name, `publicKey`, for the REALITY client key.
+Some newer REALITY servers require a sing-box build that retains the hybrid
+X25519MLKEM768 key share. Version 1.14.6 was verified with such profiles on Beryl AX.
 
 Automatic failover is implemented as a disabled-by-default watchdog. The
 distributed fallback list is empty and contains no provider-specific names.

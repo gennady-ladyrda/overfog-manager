@@ -225,3 +225,9 @@ invented or executed.
 The transaction helpers are file operations only. They do not restart sing-box
 and are not allowed to update active state until the caller has completed all
 post-restart checks.
+
+## HAPP exports with multiple endpoints
+
+The CLI normalizes each distinct VLESS+REALITY TCP outbound into a separate profile. It stages and validates the whole import under the shared operation lock before publishing profile files. LuCI calls the same CLI import. The existing switch and watchdog paths select one profile at a time.
+
+Automatic snapshot pruning runs at the start of an enabled watchdog cycle and after failover attempts, including failed attempts. It uses the shared operation lock and retains one automatic snapshot. Manual rollback snapshots are outside this retention policy.
