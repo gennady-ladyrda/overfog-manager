@@ -7,7 +7,8 @@ profile_summary() {
       [
         .name // "-",
         .country // "-",
-        .outbound.server // "-",
+        (if .outbound.type == "urltest" then "Auto (\(.members | length) exits)"
+         else .outbound.server // "-" end),
         (.outbound.server_port // "-" | tostring)
       ] | @tsv
     ' "$file"
@@ -26,17 +27,28 @@ validate_profile() {
     file="$1"
 
     jq -e '
+        def valid_vless:
+            .type == "vless"
+            and (.server | type == "string")
+            and (.server_port | type == "number")
+            and (.uuid | type == "string")
+            and (.tls.enabled == true)
+            and (.tls.reality.enabled == true)
+            and (.tls.reality.public_key | type == "string")
+            and (.tls.reality.short_id | type == "string");
+
         (.name | type == "string")
         and (.outbound | type == "object")
-        and (.outbound.type == "vless")
         and (.outbound.tag == "overfog")
-        and (.outbound.server | type == "string")
-        and (.outbound.server_port | type == "number")
-        and (.outbound.uuid | type == "string")
-        and (.outbound.tls.enabled == true)
-        and (.outbound.tls.reality.enabled == true)
-        and (.outbound.tls.reality.public_key | type == "string")
-        and (.outbound.tls.reality.short_id | type == "string")
+        and (if .outbound.type == "urltest" then
+            (.members | type == "array" and length >= 2)
+            and all(.members[]; valid_vless and
+                (.tag | type == "string" and startswith("overfog-urltest-")))
+            and ([.members[].tag] == .outbound.outbounds)
+            and (([.members[].tag] | unique | length) == (.members | length))
+        else
+            (.outbound | valid_vless) and (.members == null)
+        end)
     ' "$file" >/dev/null
 }
 

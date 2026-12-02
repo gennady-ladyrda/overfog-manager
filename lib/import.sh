@@ -1,6 +1,6 @@
 #!/bin/sh
 
-import_happ_profiles() {
+import_happ_profile() {
     input="$1"
     name="$2"
     country="$3"
@@ -65,10 +65,22 @@ import_happ_profiles() {
             end
           )
         | if length == 0 then error("no supported VLESS/REALITY TCP outbound")
-          elif length == 1 then .
+          elif length == 1 then .[0]
           else
-            to_entries
-            | map(.value.name += ("_" + ((.key + 1) | tostring)) | .value)
+            (to_entries | map(.key as $index | .value.outbound
+                | .tag = ("overfog-urltest-" + (($index + 1) | tostring)))) as $members
+            | {
+                name: $name, country: $country,
+                outbound: {
+                  type: "urltest", tag: "overfog",
+                  outbounds: ($members | map(.tag)),
+                  url: "https://example.com/",
+                  interval: "1m",
+                  tolerance: 50,
+                  interrupt_exist_connections: false
+                },
+                members: $members
+              }
           end
     ' "$input" > "$output" 2>/dev/null
 }

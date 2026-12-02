@@ -240,3 +240,7 @@ The local import accepts multiple VLESS+REALITY TCP endpoints in one HAPP export
 Both fresh German profiles returned HTTP 200 on Beryl AX through an isolated sing-box 1.14.6 musl probe. The installed 1.12.17 rejected both with a REALITY verification error. Version 1.14.6 accepted the live configuration in `sing-box check`. The installed package and active service were unchanged. The importer now also accepts Xray’s `password` alias for `publicKey`.
 
 The router now runs sing-box 1.14.6-r0. The CLI switched successfully to `Germaniya_Premium_2`, and Doctor confirmed VPN connectivity and a valid exit IPv4.
+
+## Native URLTest profile
+
+Multi-exit HAPP imports now create one profile on `feat/native-urltest-profile`. The fresh auto-selection export imported as one profile with 23 members and passed the complete configuration check with sing-box 1.14.6 on Beryl AX. The branch was deployed and `Avtovybor` was activated successfully. Doctor confirmed active-config matching, internet connectivity, and a valid exit IPv4. The prior configuration and manager files are in `overfog-manager-deploy/native-urltest.iJDOFG` under the sing-box backup directory.

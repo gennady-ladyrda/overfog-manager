@@ -393,3 +393,24 @@ needed for rollback. Pruned 2,959 automatic snapshots to one recovery pair.
 Deployed watchdog pruning for failed as well as successful failover cycles
 under the shared operation lock. The previous manager files are saved in
 `overfog-manager-deploy/watchdog-retention.HflMnF`.
+
+## 2026-12-03 — native URLTest deployment
+
+Deployed the grouped import and LuCI display to Beryl AX. Preserved the
+prior sing-box configuration, active-profile marker, manager configuration,
+and replaced manager files in
+`/etc/sing-box/backups/overfog-manager-deploy/native-urltest.iJDOFG`.
+Imported `Avtovybor` as one 23-member profile and activated it through the
+transactional CLI. Doctor confirmed connectivity and a valid exit IPv4.
+The sing-box configuration outside the outbounds array matched the backup.
+
+The deployed branch passed a live `Avtovybor -> Avtovybor_9 -> rollback`
+round trip. Rollback restored the original grouped configuration byte for
+byte, and Doctor confirmed connectivity. An isolated sing-box instance with
+two loopback SOCKS relays switched to the surviving relay after the selected
+relay was stopped and returned HTTP 200. With an isolated copy of the
+production group, a simulated post-install connectivity failure restored the
+old config and active marker. Active deletion was refused and inactive
+deletion succeeded in the isolated copy. The deployed Lua controller and
+template parsed. The router owner confirmed switching from an authenticated
+LuCI session. Browser import on this branch remains unverified.

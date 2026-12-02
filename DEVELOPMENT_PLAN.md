@@ -76,3 +76,7 @@ new commands and assumptions in `ARCHITECTURE.md` and `PROJECT_STATE.md`.
 ## Multi-endpoint HAPP import
 
 Implemented and locally verified single-endpoint compatibility, multi-endpoint imports, and rejection of profile-name collisions. Deployment, isolated import, candidate checks, and LuCI template parsing passed on Beryl AX. Authenticated browser upload and live VPN connectivity through the new profiles remain to be verified.
+
+## Native URLTest import
+
+The native URLTest profile implementation is on `feat/native-urltest-profile`. Local regression tests cover grouped import, duplicate filtering, name collisions, profile creation from a running group configuration, and removal of group members when returning to a single outbound.

@@ -45,11 +45,13 @@ and `ip` dependencies when run against the router.
 ## Planned work
 
 Rollback is available as a separate command and is also used automatically by
-`switch`. HAPP/Xray import derives profile names from `remarks` and supports VLESS+REALITY
-over TCP. Each distinct supported outbound becomes a separate profile. A
-single profile keeps the derived name. A multi-endpoint export receives suffixes
-`_1`, `_2`, and so on in export order. If any target name already exists,
-the import fails before installing any profiles. The importer accepts both the Xray
+`switch`. HAPP/Xray import derives one profile name from `remarks` and supports
+VLESS+REALITY over TCP. With multiple distinct exits, it creates a sing-box
+`urltest` group. Once activated, sing-box checks the exits every minute and
+selects one by measured latency. The group leaves existing client connections
+on their current exit when the selection changes. A single exit retains the
+original profile format. Import leaves existing profiles and the active profile
+untouched. The importer accepts both the Xray
 `password` field and its older name, `publicKey`, for the REALITY client key.
 Some newer REALITY servers require a sing-box build that retains the hybrid
 X25519MLKEM768 key share. Version 1.14.6 was verified with such profiles on Beryl AX.

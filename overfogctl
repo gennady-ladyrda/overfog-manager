@@ -60,14 +60,15 @@ cmd_status() {
     jq -r '
       .outbounds[]
       | select(.tag == "overfog")
-      | "Server          : \(.server)",
+      | if .type == "urltest" then "Auto selection  : \(.outbounds | length) exits"
+        else "Server          : \(.server)",
         "Port            : \(.server_port)",
         "Flow            : \(.flow // "-")",
         "SNI             : \(.tls.server_name // "-")",
         "Fingerprint     : \(.tls.utls.fingerprint // "-")",
         "UUID            : \(if .uuid then "SET" else "MISSING" end)",
         "Reality key     : \(if .tls.reality.public_key then "SET" else "MISSING" end)",
-        "Reality shortId : \(if .tls.reality.short_id then "SET" else "MISSING" end)"
+        "Reality shortId : \(if .tls.reality.short_id then "SET" else "MISSING" end)" end
     ' "$CONFIG"
 }
 
@@ -88,6 +89,8 @@ cmd_list() {
                 country: (.country // ""),
                 server: (.outbound.server // ""),
                 port: (.outbound.server_port // null),
+                mode: (if .outbound.type == "urltest" then "auto" else "single" end),
+                endpoint_count: (if .outbound.type == "urltest" then (.members | length) else 1 end),
                 active: ((.name // "") == $active)
             })
         ' "$@"
@@ -150,34 +153,17 @@ cmd_profile_create() {
     }
     trap cleanup_profile_create 0 1 2 15
 
+    [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] ||
+        die "Profile already exists: $NAME"
+    umask 077
     TMP="${TMPDIR:-/tmp}/overfog-profile.$$"
 
-    jq -e \
-        --arg name "$NAME" \
-        --arg country "$COUNTRY" '
-        ([.outbounds[] | select(.tag == "overfog")] | length) as $count
-        | if $count == 1 then
-            ([.outbounds[] | select(.tag == "overfog")][0] | {
-              name: $name,
-              country: $country,
-              outbound: .
-            })
-          else
-            error("expected exactly one overfog outbound")
-          end
-    ' "$CONFIG" > "$TMP" || {
+    config_profile "$CONFIG" "$NAME" "$COUNTRY" > "$TMP" || {
         rm -f "$TMP"
         die "Cannot extract overfog outbound"
     }
 
-    jq -e '
-        .outbound.type == "vless"
-        and (.outbound.server | type == "string")
-        and (.outbound.server_port | type == "number")
-        and (.outbound.uuid | type == "string")
-        and (.outbound.tls.reality.public_key | type == "string")
-        and (.outbound.tls.reality.short_id | type == "string")
-    ' "$TMP" >/dev/null || {
+    validate_profile "$TMP" || {
         rm -f "$TMP"
         die "Extracted outbound is incomplete"
     }
@@ -271,11 +257,12 @@ cmd_test() {
     jq -r '
         .outbounds[]
         | select(.tag == "overfog")
-        | "Server      : \(.server)",
+        | if .type == "urltest" then "Auto selection: \(.outbounds | length) exits"
+        else "Server      : \(.server)",
           "Port        : \(.server_port)",
           "Flow        : \(.flow // "-")",
           "SNI         : \(.tls.server_name // "-")",
-          "Fingerprint : \(.tls.utls.fingerprint // "-")"
+          "Fingerprint : \(.tls.utls.fingerprint // "-")" end
     ' "$TMP"
 
     echo
@@ -432,21 +419,9 @@ cmd_import() {
 
     acquire_operation_lock ||
         die "Another profile, switch, rollback, or watchdog operation is already running"
-    IMPORT_DIR=
-    IMPORT_COMMITTED=0
+    IMPORT_TMP=
     cleanup_import() {
-        if [ -n "$IMPORT_DIR" ]; then
-            if [ "$IMPORT_COMMITTED" -eq 0 ]; then
-                for staged in "$IMPORT_DIR"/profiles/*.json; do
-                    [ -f "$staged" ] || continue
-                    target="$PROFILE_DIR/${staged##*/}"
-                    if [ "$staged" -ef "$target" ]; then
-                        rm -f "$target"
-                    fi
-                done
-            fi
-            rm -rf "$IMPORT_DIR"
-        fi
+        [ -z "$IMPORT_TMP" ] || rm -f "$IMPORT_TMP"
         release_operation_lock
     }
     trap cleanup_import 0
@@ -455,41 +430,20 @@ cmd_import() {
     umask 077
     mkdir -p "$PROFILE_DIR" && chmod 700 "$PROFILE_DIR" ||
         die "Cannot prepare profile directory"
-    IMPORT_DIR="$(mktemp -d "$PROFILE_DIR/.import.XXXXXX")" ||
-        die "Cannot create import staging directory"
-    mkdir "$IMPORT_DIR/profiles" || die "Cannot prepare import staging directory"
-    import_happ_profiles "$INPUT" "$NAME" "$COUNTRY" "$IMPORT_DIR/batch.json" ||
+    TARGET="$PROFILE_DIR/$NAME.json"
+    [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] ||
+        die "Profile already exists: $NAME"
+    IMPORT_TMP="$(mktemp "$PROFILE_DIR/.import.XXXXXX")" ||
+        die "Cannot create import staging file"
+    import_happ_profile "$INPUT" "$NAME" "$COUNTRY" "$IMPORT_TMP" ||
         die "Invalid or unsupported HAPP/Xray VLESS+REALITY file"
+    validate_profile "$IMPORT_TMP" || die "Imported profile is incomplete"
+    mv "$IMPORT_TMP" "$TARGET" || die "Cannot store imported profile"
 
-    COUNT="$(jq -r length "$IMPORT_DIR/batch.json")" ||
-        die "Cannot read imported profiles"
-    INDEX=0
-    while [ "$INDEX" -lt "$COUNT" ]; do
-        IMPORT_NAME="$(jq -r --argjson index "$INDEX" '.[$index].name' "$IMPORT_DIR/batch.json")" ||
-            die "Cannot read imported profile name"
-        valid_profile_name "$IMPORT_NAME" || die "Invalid imported profile name"
-        TARGET="$PROFILE_DIR/$IMPORT_NAME.json"
-        [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] ||
-            die "Profile already exists: $IMPORT_NAME"
-        STAGED="$IMPORT_DIR/profiles/$IMPORT_NAME.json"
-        jq -e --argjson index "$INDEX" '.[$index]' "$IMPORT_DIR/batch.json" > "$STAGED" ||
-            die "Cannot prepare imported profile"
-        validate_profile "$STAGED" || die "Imported profile is incomplete"
-        INDEX=$((INDEX + 1))
-    done
-
-    for STAGED in "$IMPORT_DIR"/profiles/*.json; do
-        ln "$STAGED" "$PROFILE_DIR/${STAGED##*/}" ||
-            die "Cannot store imported profile"
-    done
-    IMPORT_COMMITTED=1
-
-    jq -r '.[].name' "$IMPORT_DIR/batch.json" | while IFS= read -r IMPORT_NAME; do
-        watchdog_profile_order_add "$IMPORT_NAME" ||
-            echo "WARNING: profile was imported but could not be added to watchdog order" >&2
-        echo "Profile imported: $IMPORT_NAME"
-        echo "File: $PROFILE_DIR/$IMPORT_NAME.json"
-    done
+    watchdog_profile_order_add "$NAME" ||
+        echo "WARNING: profile was imported but could not be added to watchdog order" >&2
+    echo "Profile imported: $NAME"
+    echo "File: $TARGET"
     trap - 0 1 2 15
     cleanup_import
 }
@@ -517,11 +471,10 @@ active_profile_matches_config() {
     profile="$PROFILE_DIR/$active.json"
 
     [ -r "$profile" ] || return 1
-    jq -e --slurpfile profile "$profile" '
-        ([.outbounds[] | select(.tag == "overfog")] | length) == 1
-        and ([.outbounds[] | select(.tag == "overfog")][0]
-             == $profile[0].outbound)
-    ' "$CONFIG" >/dev/null
+    current="$(config_profile "$CONFIG" "" "")" || return 1
+    printf '%s\n' "$current" | jq -e --slurpfile profile "$profile" '
+        .outbound == $profile[0].outbound and .members == $profile[0].members
+    ' >/dev/null
 }
 
 cmd_doctor() {

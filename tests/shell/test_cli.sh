@@ -71,23 +71,37 @@ jq '
       ]
 ' "$HAPP" > "$TMP_ROOT/multi.json"
 
+GROUP="$PROFILES/multi.json"
 "$ROOT/overfogctl" import "$TMP_ROOT/multi.json" >/dev/null
-test -r "$PROFILES/multi_1.json"
-test "$(jq -r '.outbound.server' "$PROFILES/multi_2.json")" = 192.0.2.2
-test "$(jq -r '.outbound.server' "$PROFILES/multi_3.json")" = 192.0.2.3
-test ! -e "$PROFILES/multi_4.json"
+jq -e '
+    .outbound.type == "urltest"
+    and .outbound.outbounds == [.members[].tag]
+    and (.members | length) == 3
+    and .members[1].server == "192.0.2.2"
+    and .members[2].server == "192.0.2.3"
+' "$GROUP" >/dev/null
+test ! -e "$PROFILES/multi_1.json"
 test ! -e "$ACTIVE"
-
-# A collision on the second endpoint must prevent creation of the first.
-mv "$PROFILES/multi_2.json" "$PROFILES/collision_2.json"
-jq '.remarks = "collision"' "$TMP_ROOT/multi.json" > "$TMP_ROOT/collision.json"
-if "$ROOT/overfogctl" import "$TMP_ROOT/collision.json" >/dev/null 2>&1; then
-    echo "multi-endpoint import overwrote an existing profile" >&2
+if "$ROOT/overfogctl" import "$TMP_ROOT/multi.json" >/dev/null 2>&1; then
+    echo "import accepted an existing profile name" >&2
     exit 1
 fi
-test ! -e "$PROFILES/collision_1.json"
-test ! -e "$PROFILES/collision_3.json"
-test "$(jq -r '.outbound.server' "$PROFILES/collision_2.json")" = 192.0.2.2
+"$ROOT/overfogctl" list --json | jq -e '
+    any(.[]; .name == "multi" and .mode == "auto" and .endpoint_count == 3)
+' >/dev/null
+"$ROOT/overfogctl" test multi >/dev/null
+
+# Candidate generation retains unrelated outbounds and cleans up old group members.
+(
+    . "$ROOT/lib/config.sh"
+    generate_candidate "$CONFIG" "$GROUP" "$TMP_ROOT/group-config.json"
+    generate_candidate "$TMP_ROOT/group-config.json" "$PROFILES/finland.json" "$TMP_ROOT/single-config.json"
+)
+jq -e --slurpfile base "$CONFIG" '. == $base[0]' "$TMP_ROOT/single-config.json" >/dev/null
+OVERFOG_CONFIG="$TMP_ROOT/group-config.json" "$ROOT/overfogctl" profile-create copied >/dev/null
+jq -e --slurpfile group "$GROUP" '
+    .outbound == $group[0].outbound and .members == $group[0].members
+' "$PROFILES/copied.json" >/dev/null
 
 # A watchdog candidate can create recovery files before failing the switch.
 BACKUPS="$TMP_ROOT/automatic"

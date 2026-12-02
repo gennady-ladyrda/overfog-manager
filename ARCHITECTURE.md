@@ -231,3 +231,7 @@ post-restart checks.
 The CLI normalizes each distinct VLESS+REALITY TCP outbound into a separate profile. It stages and validates the whole import under the shared operation lock before publishing profile files. LuCI calls the same CLI import. The existing switch and watchdog paths select one profile at a time.
 
 Automatic snapshot pruning runs at the start of an enabled watchdog cycle and after failover attempts, including failed attempts. It uses the shared operation lock and retains one automatic snapshot. Manual rollback snapshots are outside this retention policy.
+
+## Native server selection
+
+A grouped profile stores one `urltest` outbound tagged `overfog` and a `members` array of VLESS+REALITY TCP outbounds. Tags beginning with `overfog-urltest-` are reserved for group members. Switching replaces the group and its members together and preserves unrelated outbounds. Doctor compares both the group and its members against the active profile. sing-box handles selection within the group, while Overfog Manager handles profile activation and rollback.

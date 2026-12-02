@@ -1,8 +1,19 @@
 #!/bin/sh
 
-count_overfog() {
-    file="$1"
-    jq '[.outbounds[] | select(.tag == "overfog")] | length' "$file"
+config_profile() {
+    jq -e --arg name "$2" --arg country "$3" '
+        .outbounds as $outbounds
+        | [$outbounds[] | select(.tag == "overfog")] as $roots
+        | select(($roots | length) == 1)
+        | $roots[0] as $root
+        | {name: $name, country: $country, outbound: $root}
+        | if $root.type == "urltest" then
+            .members = [
+                $root.outbounds[] as $tag
+                | $outbounds[] | select(.tag == $tag)
+            ]
+          else . end
+    ' "$1"
 }
 
 generate_candidate() {
@@ -10,19 +21,21 @@ generate_candidate() {
     profile="$2"
     output="$3"
 
-    base_count="$(count_overfog "$base_config")" || return 1
-    [ "$base_count" = "1" ] || return 1
-
-    jq --slurpfile profile "$profile" '
-        ($profile[0].outbound) as $new
-        | .outbounds |= map(
-            if .tag == "overfog"
-            then $new
-            else .
-            end
-        )
-    ' "$base_config" > "$output" || return 1
-
-    result_count="$(count_overfog "$output")" || return 1
-    [ "$result_count" = "1" ]
+    jq -e --slurpfile profile "$profile" '
+        $profile[0] as $new
+        | [.outbounds[] | select(.tag == "overfog")] as $roots
+        | select(($roots | length) == 1)
+        | (if $roots[0].type == "urltest" then
+            [$roots[0].outbounds[] | select(startswith("overfog-urltest-"))]
+          else [] end) as $old_members
+        | .outbounds |= (
+            map(select(.tag as $tag | ($old_members | index($tag)) == null))
+            | map(if .tag == "overfog" then $new.outbound else . end)
+            | . as $retained
+            | ($new.members // []) as $members
+            | if any($members[]; .tag as $tag | any($retained[]; .tag == $tag))
+              then error("group member tag collides with an existing outbound")
+              else . + $members end
+          )
+    ' "$base_config" > "$output"
 }

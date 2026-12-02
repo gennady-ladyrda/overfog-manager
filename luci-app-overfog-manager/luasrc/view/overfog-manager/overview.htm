@@ -39,7 +39,7 @@
       <tr>
         <td><% if profile.active then %><strong>* </strong><% end %><%=pcdata(profile.name or "-")%></td>
         <td><%=pcdata(profile.country or "-")%></td>
-        <td><%=pcdata(profile.server or "-")%></td>
+        <td><%=pcdata(profile.mode == "auto" and ("Auto (" .. tostring(profile.endpoint_count) .. ")") or (profile.server or "-"))%></td>
         <td><%=pcdata(tostring(profile.port or "-"))%></td>
         <td>
           <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="test" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-apply" type="submit" value="<%:Test%>" /></form>
@@ -56,7 +56,7 @@
 
   <div class="cbi-section"><details>
     <summary><strong><%:Add profile%></strong></summary>
-    <p><%:Upload a HAPP/Xray JSON file or paste its contents. Each supported VLESS+REALITY endpoint is imported as a profile without activating it.%></p>
+    <p><%:Upload a HAPP/Xray JSON file or paste its contents. Multiple supported VLESS+REALITY exits are imported as one profile with automatic server selection.%></p>
     <form method="post" enctype="multipart/form-data">
       <input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="import" />
       <p><label><%:JSON file%> <input type="file" name="happ_file" accept="application/json,.json" /></label></p>
