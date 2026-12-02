@@ -1,29 +1,32 @@
 # overfog-manager
 
-CLI manager for the verified sing-box VLESS+REALITY setup on the GL-MT3000.
+CLI and LuCI manager for sing-box VLESS+REALITY profiles on OpenWrt. The
+verified target is the GL.iNet Beryl AX (GL-MT3000) running OpenWrt 25.12.5
+and sing-box 1.14.6. For the latest test release and installation instructions,
+see [RELEASE.md](RELEASE.md).
 
-The current repository milestone preserves the existing non-destructive shell
-prototype in [`overfogctl`](overfogctl). It supports:
+## Commands
 
 - `status`
-- `list`
+- `list [--json]`
 - `profile-create NAME [COUNTRY]`
 - `profile-delete PROFILE [--purge-backups]` (never deletes the active profile)
 - `test PROFILE`
 - `switch PROFILE` (router only)
 - `rollback` (router only)
 - `doctor [--json]` (read-only)
-- `import FILE [--country COUNTRY]` (adds profiles without activating them)
+- `import FILE [--country COUNTRY]` (adds one profile without activating it)
 - `watchdog config`, `watchdog configure`, `watchdog state`, `watchdog profiles`,
   `watchdog profile-add`, `watchdog profile-remove`, `watchdog profile-move`,
   `watchdog once`, and `watchdog monitor`
   (the monitor is disabled by default)
 
-The commands use the production paths by default. For local tests and dry-run
-work, override them with `OVERFOG_CONFIG`, `OVERFOG_PROFILE_DIR`,
-`OVERFOG_BACKUP_DIR`, and `OVERFOG_ACTIVE_FILE`. Optional direct-route probes
-use `OVERFOG_DIRECT_PROBE_RU` and `OVERFOG_DIRECT_PROBE_BY`.
-No provider credentials belong in this repository.
+The CLI defaults to production paths. Integration tests use
+`OVERFOG_CONFIG`, `OVERFOG_PROFILE_DIR`, `OVERFOG_BACKUP_DIR`,
+`OVERFOG_ACTIVE_FILE`, and an isolated `OVERFOG_OPERATION_LOCK_DIR`.
+Path overrides do not disable real service commands. The tests supply their
+own isolated environment. Optional direct-route probes use
+`OVERFOG_DIRECT_PROBE_RU` and `OVERFOG_DIRECT_PROBE_BY`.
 
 The release installer is the canonical deployment path because it inventories
 existing files, asks per-group before updating, and creates recoverable
@@ -36,13 +39,15 @@ remote backup before its deliberate replacement.
 ## Local checks
 
 ```text
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v
+make test-shell
+git diff --check
 ```
 
 The shell CLI itself requires the router's existing `jq`, `sing-box`, `pgrep`,
 and `ip` dependencies when run against the router.
 
-## Planned work
+## Import, automatic selection, and failover
 
 Rollback is available as a separate command and is also used automatically by
 `switch`. HAPP/Xray import derives one profile name from `remarks` and supports
@@ -54,9 +59,10 @@ original profile format. Import leaves existing profiles and the active profile
 untouched. The importer accepts both the Xray
 `password` field and its older name, `publicKey`, for the REALITY client key.
 Some newer REALITY servers require a sing-box build that retains the hybrid
-X25519MLKEM768 key share. Version 1.14.6 was verified with such profiles on Beryl AX.
+X25519MLKEM768 key share. Version 1.14.6 was verified with such profiles on Beryl AX. Mixed exports
+currently contribute only their supported VLESS+REALITY TCP exits.
 
-Automatic failover is implemented as a disabled-by-default watchdog. The
+The disabled-by-default watchdog handles failover between whole profiles. The
 distributed fallback list is empty and contains no provider-specific names.
 Newly created or imported profiles are appended automatically. With one
 profile, the watchdog still checks health but cannot switch; with an empty

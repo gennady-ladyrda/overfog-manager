@@ -4,8 +4,9 @@ LuCI integration for `overfog-manager`.
 
 The page executes the shared `overfogctl` commands. It provides a compact
 status summary, profile table with per-profile test/switch actions, HAPP/Xray
-file or paste import, failover-order management, diagnostics, and rollback.
-It contains no independent profile or transaction logic.
+file or paste import, protected deletion, watchdog order and settings,
+diagnostics, and rollback. Multi-exit imports appear as one automatic profile
+with an exit count. Runtime selection within the group happens inside sing-box.
 
 The package expects the CLI and its shared libraries to be installed at:
 
@@ -17,10 +18,9 @@ The LuCI controller is legacy-Lua compatible with the installed
 
 ## Router installation layout
 
-Copy these files to the matching paths, then reload LuCI/rpcd as appropriate:
-
-The repository helper is `scripts/install-luci.sh`; it only installs the
-controller and template and does not restart services.
+Use the [release installer](../RELEASE.md) for deployment. For development,
+`scripts/install-luci.sh` installs the controller and template without
+restarting services.
 
 ```text
 luasrc/controller/overfog-manager.lua
@@ -29,6 +29,6 @@ luasrc/view/overfog-manager/overview.htm
     -> /usr/lib/lua/luci/view/overfog-manager/overview.htm
 ```
 
-The page is protected by the existing authenticated LuCI admin controller path.
-It is not exposed as a separate unauthenticated rpcd object. Action behavior
-must be tested on the router before broader ACL changes are considered.
+Find the page in **Services → Overfog Manager** in authenticated LuCI.
+Mutations require a session token and use POST/redirect/GET. See
+[PROJECT_STATE.md](../PROJECT_STATE.md) for the latest browser verification.
