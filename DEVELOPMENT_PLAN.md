@@ -11,8 +11,8 @@
 - [x] Optional `procd` watchdog with configurable profile order and cooldown,
   plus bounded automatic snapshots after both successful and failed attempts.
 - [x] Interactive online/offline installer with checksum validation and
-  rollback backups. Verified rc.1 installation on Beryl AX and published
-  rc.2 with a verified installer checksum.
+  rollback backups. Verified installation of published rc.1 and rc.2 on
+  Beryl AX, including checksum verification and post-install diagnostics.
 
 ## Pending verification
 

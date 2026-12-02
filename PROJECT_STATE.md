@@ -12,9 +12,11 @@
   the live configuration, and successful connectivity with a valid exit IPv4.
   The profile-level watchdog was disabled. Native `urltest` selection runs
   inside sing-box independently.
-- The router has the native-URLTest implementation deployed from the branch.
-  The published rc.2 installer itself has not been run on this device. The
-  rc.1 installer was installed and checked previously.
+- The published rc.2 installer was installed on the Beryl AX. CLI, LuCI, and
+  watchdog were updated while the existing manager settings were kept.
+  Checksums verified that the sing-box config, active profile marker, and
+  manager UCI settings were unchanged. Doctor confirmed working connectivity
+  after installation. The deployment backup is recorded in the log.
 - On 2026-12-03, the owner requested removal of all manager and sing-box
   configuration backups. Only the previous sing-box package archive
   (`rollback.apk`) remains in the backup directory. A future configuration

@@ -422,3 +422,13 @@ and loose historical configuration copies at the owner's request. Preserved
 the previous sing-box APK and all 30 production profiles. Checksums confirmed
 that live configurations and the active marker were unchanged. Doctor
 confirmed working connectivity on `Avtovybor`, with 74.0 MiB free on overlay.
+
+## Published rc.2 installation
+
+Verified both GitHub release assets and installed the published rc.2 bundle on
+Beryl AX. Updated CLI, LuCI, and watchdog, and kept the existing manager
+configuration. The live config, active marker, and manager UCI settings
+matched their original checksums. Doctor confirmed connectivity on
+`Avtovybor` with 23 exits. Deployment backup:
+`/etc/sing-box/backups/overfog-manager-deploy/20261203-010403-installer-1255`.
+The downloaded installer and checksum were cleaned up.
