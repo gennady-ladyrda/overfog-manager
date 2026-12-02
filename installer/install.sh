@@ -54,18 +54,19 @@ install_file() {
     destination="$2"
     mode="$3"
     mkdir -p "$(dirname -- "$destination")"
-    case "$destination" in
-        /usr/bin/overfogctl|/usr/bin/overfog-manager-lib/*.sh|/etc/init.d/*)
-            staged="$destination.$$"
-            sed 's/\r$//' "$source" > "$staged"
-            chmod "$mode" "$staged"
-            mv -f "$staged" "$destination"
-            ;;
-        *)
-            cp -p "$source" "$destination"
-            chmod "$mode" "$destination"
-            ;;
-    esac
+    staged="$(mktemp "$destination.XXXXXX")"
+    if ! (
+        case "$destination" in
+            /usr/bin/overfogctl|/usr/bin/overfog-manager-lib/*.sh|/etc/init.d/*)
+                sed 's/\r$//' "$source" > "$staged" ;;
+            *) cat "$source" > "$staged" ;;
+        esac &&
+        chmod "$mode" "$staged" &&
+        mv -f "$staged" "$destination"
+    ); then
+        rm -f "$staged"
+        die "Cannot install $destination"
+    fi
 }
 
 group_exists() {
@@ -178,7 +179,7 @@ apply_group() {
 
 [ "$(id -u)" = "0" ] || die "Run installer as root"
 command -v ubus >/dev/null 2>&1 || die "OpenWrt ubus is required"
-for required in cp mkdir tar chmod sed sha256sum; do
+for required in cp mkdir mktemp tar chmod sed sha256sum; do
     command -v "$required" >/dev/null 2>&1 || die "$required not found"
 done
 
@@ -196,6 +197,7 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
     exit 0
 fi
 
+PLAN=
 for group in cli luci watchdog configuration; do
     if group_exists "$group"; then
         choice="$(read_choice "$group exists: [k]eep [u]pdate [s]kip [a]bort: ")"
@@ -203,18 +205,38 @@ for group in cli luci watchdog configuration; do
         choice="$(read_choice "$group is absent: [i]nstall [s]kip [a]bort: ")"
     fi
     case "$choice" in
-        a|A) die "Installation aborted by user" ;;
-        i|I|u|U|k|K|s|S) apply_group "$group" "$choice" ;;
+        a|A) die "Installation aborted before applying changes" ;;
+        i|I|u|U) PLAN="$PLAN $group:$choice" ;;
     esac
 done
 
-if [ -d "$BACKUP_DIR" ]; then
+if [ -n "$PLAN" ]; then
+    echo "Groups to install or update:"
+    for step in $PLAN; do printf '  %s\n' "${step%:*}"; done
+    printf 'Apply these changes? [y/N]: ' >&2
+    IFS= read -r answer < /dev/tty || die "Interactive terminal is required"
+    case "$answer" in y|Y) ;; *) die "Installation aborted before applying changes" ;; esac
+
+    umask 077
+    mkdir -p "$BACKUP_DIR"
     cat > "$BACKUP_DIR/manifest.txt" <<EOF2
 installer_backup=$BACKUP_ID
 created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF2
-    chmod 600 "$BACKUP_DIR/manifest.txt"
     echo "Deployment backup: $BACKUP_DIR"
+    APPLIED=
+    APPLY_COMPLETE=0
+    trap 'if [ "$APPLY_COMPLETE" = 0 ]; then
+        echo "Installation interrupted. Completed groups:${APPLIED:- none}" >&2
+        echo "Group in progress: ${step%:*}. Deployment backup: $BACKUP_DIR" >&2
+    fi' 0
+    trap 'exit 1' 1 2 15
+
+    for step in $PLAN; do
+        apply_group "${step%:*}" "${step#*:}"
+        APPLIED="$APPLIED ${step%:*}"
+    done
+    APPLY_COMPLETE=1
 fi
 
 if [ "$PRUNE_BACKUPS" -eq 1 ]; then

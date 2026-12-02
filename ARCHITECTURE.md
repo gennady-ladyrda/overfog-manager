@@ -90,8 +90,9 @@ switch, rollback, and watchdog mutations across browser tabs and CLI calls.
 5. atomically install the candidate;
 6. restart sing-box and run process, interface, and connectivity checks;
 7. update `active-profile` only after all checks succeed;
-8. on post-install failure, restore the backup and restart. After a failed
-   runtime check, verify the restored process and TUN interface.
+8. on post-install failure or a handled termination signal, restore the backup,
+   restart, and verify the restored process and TUN interface. Manual rollback
+   validates its target and uses the same recovery path if activation fails.
 
 `test` is non-destructive and must never restart sing-box or update active
 state.
@@ -106,14 +107,11 @@ The optional watchdog runs as a separate OpenWrt `procd` service and invokes
 the shared `overfogctl` transaction logic. It observes health, selects profile
 candidates, and manages cooldown state. The watchdog is disabled by default.
 
-The health check requires both of the following to succeed:
-
-- `curl -4 --http1.1 -k --connect-timeout 10 https://example.com/ -o /dev/null`;
-- `curl -4 -s https://api.ipify.org`, with a valid IPv4 result.
-
-The IP address is observed and validated, never compared to a fixed expected
-address. A single failed probe does not trigger switching. The watchdog uses
-three consecutive failed checks by default to mark the active profile failed. A candidate
+The health check requires a successful HTTPS request to example.com and a
+single valid IPv4 response from api.ipify.org. HTTP errors and timeouts fail
+the probes. Each probe has an overall timeout, and the same IPv4 validator
+is used by CLI diagnostics and the activation path. The watchdog uses three
+consecutive failed checks by default to mark the active profile failed. A candidate
 must pass the complete post-switch checks before becoming active. Failed
 candidates enter a cooldown and must not be retried continuously.
 
@@ -174,9 +172,10 @@ configuration. Existing manager files are handled in four independent groups:
 3. `watchdog` — watchdog init script and watchdog library/config integration;
 4. `configuration` — manager UCI configuration and related manager state.
 
-For each group the user chooses `keep`, `backup-and-update`, `skip`, or
-`abort`. A replacement creates a deployment backup first. The installer never
-replaces `/etc/sing-box/config.json`, profile files, or `active-profile` as a
+The installer collects every group choice before applying changes. It shows
+which groups will change and asks for confirmation. The backup-and-update
+choice creates a deployment backup and prints its path before replacing
+manager files. The installer never replaces `/etc/sing-box/config.json`, profile files, or `active-profile` as a
 side effect of installing the manager. Sing-box setup is a separate explicit
 operation.
 

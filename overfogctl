@@ -27,9 +27,15 @@ LIB_DIR="${OVERFOG_LIB_DIR:-$SCRIPT_DIR/lib}"
 
 OVERFOGCTL_BIN="${OVERFOGCTL_BIN:-$0}"
 
-die() {
+die_code() {
+    exit_code="$1"
+    shift
     echo "ERROR: $*" >&2
-    exit 1
+    exit "$exit_code"
+}
+
+die() {
+    die_code 1 "$@"
 }
 
 cmd_status() {
@@ -144,19 +150,20 @@ cmd_profile_create() {
     TARGET="$PROFILE_DIR/$NAME.json"
 
     [ ! -e "$TARGET" ] ||
-        die "Profile already exists: $NAME"
+        die_code 21 "Profile already exists: $NAME"
 
     acquire_operation_lock ||
-        die "Another profile, switch, rollback, or watchdog operation is already running"
+        die_code 20 "Another profile, switch, rollback, or watchdog operation is already running"
     cleanup_profile_create() {
         release_operation_lock
     }
     trap cleanup_profile_create 0 1 2 15
 
     [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] ||
-        die "Profile already exists: $NAME"
+        die_code 21 "Profile already exists: $NAME"
     umask 077
-    TMP="${TMPDIR:-/tmp}/overfog-profile.$$"
+    TMP="$(mktemp "$PROFILE_DIR/.profile.XXXXXX")" ||
+        die "Cannot create profile staging file"
 
     config_profile "$CONFIG" "$NAME" "$COUNTRY" > "$TMP" || {
         rm -f "$TMP"
@@ -168,8 +175,7 @@ cmd_profile_create() {
         die "Extracted outbound is incomplete"
     }
 
-    mv "$TMP" "$TARGET"
-    chmod 600 "$TARGET"
+    mv "$TMP" "$TARGET" || { rm -f "$TMP"; die "Cannot store profile"; }
 
     watchdog_profile_order_add "$NAME" ||
         echo "WARNING: profile was created but could not be added to watchdog order" >&2
@@ -236,20 +242,25 @@ cmd_test() {
     [ -n "$NAME" ] ||
         die "Usage: overfogctl test PROFILE"
 
+    valid_profile_name "$NAME" || die_code 22 "Invalid profile name"
     PROFILE="$PROFILE_DIR/$NAME.json"
     [ -r "$PROFILE" ] ||
         die "Profile not found: $NAME"
 
     # Проверяем структуру профиля.
     validate_profile "$PROFILE" ||
-        die "Invalid or incomplete profile: $NAME"
+        die_code 22 "Invalid or incomplete profile: $NAME"
 
-    TMP="${TMPDIR:-/tmp}/overfog-test-$$.json"
+    umask 077
+    TMP="$(mktemp "${TMPDIR:-/tmp}/overfog-test.XXXXXX")" ||
+        die "Cannot create candidate file"
+    trap 'rm -f "$TMP"' 0
+    trap 'exit 1' 1 2 15
 
     # Берём весь рабочий config.json и заменяем ТОЛЬКО outbound с tag=overfog.
     generate_candidate "$CONFIG" "$PROFILE" "$TMP" || {
         rm -f "$TMP"
-        die "Cannot generate candidate configuration with exactly one overfog outbound"
+        die_code 22 "Cannot generate candidate configuration with exactly one overfog outbound"
     }
 
     echo "Testing profile: $NAME"
@@ -268,19 +279,33 @@ cmd_test() {
     echo
     echo "Running sing-box check..."
 
-    if check_singbox_config "$TMP"; then
+    if check_singbox_config "$TMP" >/dev/null 2>&1; then
         echo
         echo "RESULT: OK"
         echo "Profile is syntactically valid."
         RC=0
     else
         echo
-        echo "RESULT: FAILED"
-        RC=1
+        echo "RESULT: FAILED (candidate did not pass sing-box check)"
+        RC=22
     fi
 
     rm -f "$TMP"
     return "$RC"
+}
+
+finish_profile_transaction() {
+    if [ "$RECOVERY_PENDING" = 1 ]; then
+        if restore_backup "$RECOVERY_CONFIG" "$RECOVERY_ACTIVE" "$CONFIG" "$ACTIVE_FILE" &&
+           restart_singbox >/dev/null 2>&1 &&
+           wait_for_basic_runtime 15 1; then
+            echo "Previous configuration restored; process and TUN verified" >&2
+        else
+            echo "ERROR: Cannot verify recovery; inspect the saved configuration" >&2
+        fi
+    fi
+    [ -z "$TMP" ] || rm -f "$TMP"
+    release_operation_lock
 }
 
 cmd_switch() {
@@ -289,100 +314,77 @@ cmd_switch() {
     NAME="${1:-}"
     [ -n "$NAME" ] ||
         die "Usage: overfogctl switch PROFILE"
-
-    PROFILE="$PROFILE_DIR/$NAME.json"
-    [ -r "$PROFILE" ] ||
-        die "Profile not found: $NAME"
-
-    validate_profile "$PROFILE" ||
-        die "Invalid or incomplete profile: $NAME"
+    valid_profile_name "$NAME" || die "Invalid profile name"
 
     acquire_operation_lock ||
-        die "Another switch, rollback, or watchdog operation is already running"
+        die_code 20 "Another switch, rollback, or watchdog operation is already running"
+    TMP=
+    RECOVERY_PENDING=0
+    trap finish_profile_transaction 0
+    trap 'trap "" 1 2 15; exit 1' 1 2 15
 
-    TMP="${TMPDIR:-/tmp}/overfog-switch-$$.json"
+    PROFILE="$PROFILE_DIR/$NAME.json"
+    [ -r "$PROFILE" ] || die "Profile not found: $NAME"
+    validate_profile "$PROFILE" || die_code 22 "Invalid or incomplete profile: $NAME"
+
+    umask 077
+    TMP="$(mktemp "${TMPDIR:-/tmp}/overfog-switch.XXXXXX")" ||
+        die "Cannot create candidate file"
     BACKUP_ID="$(date +%Y%m%d-%H%M%S)-$$"
-    BACKUP_CONFIG="$BACKUP_DIR/$BACKUP_ID.config.json"
-    BACKUP_ACTIVE="$BACKUP_DIR/$BACKUP_ID.active-profile"
-
-    cleanup_switch() {
-        rm -f "$TMP"
-        release_operation_lock
-    }
-
-    trap cleanup_switch 0 1 2 15
+    RECOVERY_CONFIG="$BACKUP_DIR/$BACKUP_ID.config.json"
+    RECOVERY_ACTIVE="$BACKUP_DIR/$BACKUP_ID.active-profile"
 
     generate_candidate "$CONFIG" "$PROFILE" "$TMP" ||
-        die "Cannot generate candidate configuration"
+        die_code 22 "Cannot generate candidate configuration"
     check_singbox_config "$TMP" >/dev/null 2>&1 ||
-        die "Candidate configuration failed sing-box check"
+        die_code 22 "Candidate configuration failed sing-box check"
     backup_state "$CONFIG" "$ACTIVE_FILE" "$BACKUP_DIR" "$BACKUP_ID" ||
         die "Cannot create backup"
 
+    RECOVERY_PENDING=1
     install_candidate_atomic "$TMP" "$CONFIG" ||
         die "Cannot install candidate configuration"
+    restart_singbox || die "Cannot restart sing-box"
+    wait_for_full_runtime 15 1 || die_code 23 "Switch runtime verification failed"
+    write_active_atomic "$NAME" "$ACTIVE_FILE" || die "Cannot update active profile"
+    RECOVERY_PENDING=0
 
-    restart_singbox || {
-        restore_backup "$BACKUP_CONFIG" "$BACKUP_ACTIVE" "$CONFIG" "$ACTIVE_FILE" ||
-            die "Restart failed and automatic restore failed"
-        restart_singbox >/dev/null 2>&1 || true
-        die "Restart failed; previous configuration was restored"
-    }
-
-    if ! wait_for_full_runtime 15 1; then
-        restore_backup "$BACKUP_CONFIG" "$BACKUP_ACTIVE" "$CONFIG" "$ACTIVE_FILE" ||
-            die "Switch failed and automatic restore failed"
-        restart_singbox >/dev/null 2>&1 ||
-            die "Switch failed; configuration restored but restart failed"
-        wait_for_basic_runtime 15 1 ||
-            die "Switch failed; previous configuration could not be verified"
-        die "Switch failed; previous configuration was restored"
-    fi
-
-    write_active_atomic "$NAME" "$ACTIVE_FILE" || {
-        restore_backup "$BACKUP_CONFIG" "$BACKUP_ACTIVE" "$CONFIG" "$ACTIVE_FILE" || true
-        restart_singbox >/dev/null 2>&1 || true
-        die "Cannot update active profile; previous configuration was restored"
-    }
-
-    trap - 0 1 2 15
-    cleanup_switch
     echo "Profile switched: $NAME"
-    echo "Backup: $BACKUP_CONFIG"
+    echo "Backup: $RECOVERY_CONFIG"
 }
 
 cmd_rollback() {
     require_files
 
     acquire_operation_lock ||
-        die "Another switch, rollback, or watchdog operation is already running"
-
-    cleanup_rollback() {
-        release_operation_lock
-    }
-    trap cleanup_rollback 0 1 2 15
+        die_code 20 "Another switch, rollback, or watchdog operation is already running"
+    TMP=
+    RECOVERY_PENDING=0
+    trap finish_profile_transaction 0
+    trap 'trap "" 1 2 15; exit 1' 1 2 15
 
     LATEST_CONFIG="$(find_latest_backup "$BACKUP_DIR")" ||
         die "No managed backup found"
     BACKUP_ID="$(basename "$LATEST_CONFIG" .config.json)"
     BACKUP_ACTIVE="$BACKUP_DIR/$BACKUP_ID.active-profile"
+    check_singbox_config "$LATEST_CONFIG" >/dev/null 2>&1 ||
+        die_code 22 "Rollback configuration failed sing-box check"
 
     CURRENT_ID="$(date +%Y%m%d-%H%M%S)-$$-before-rollback"
+    RECOVERY_CONFIG="$BACKUP_DIR/$CURRENT_ID.config.json"
+    RECOVERY_ACTIVE="$BACKUP_DIR/$CURRENT_ID.active-profile"
     backup_state "$CONFIG" "$ACTIVE_FILE" "$BACKUP_DIR" "$CURRENT_ID" ||
         die "Cannot backup current state before rollback"
 
+    RECOVERY_PENDING=1
     restore_backup "$LATEST_CONFIG" "$BACKUP_ACTIVE" "$CONFIG" "$ACTIVE_FILE" ||
         die "Cannot restore backup: $BACKUP_ID"
-
-    restart_singbox ||
-        die "Rollback restored files but restart failed"
-    wait_for_full_runtime 15 1 ||
-        die "Rollback restored files but runtime verification failed"
+    restart_singbox || die "Cannot restart sing-box"
+    wait_for_full_runtime 15 1 || die_code 23 "Rollback runtime verification failed"
+    RECOVERY_PENDING=0
 
     echo "Rollback complete"
     echo "Restored backup: $BACKUP_ID"
-    trap - 0 1 2 15
-    cleanup_rollback
 }
 
 cmd_import() {
@@ -418,7 +420,7 @@ cmd_import() {
         die "Import remarks produced an unsafe profile name"
 
     acquire_operation_lock ||
-        die "Another profile, switch, rollback, or watchdog operation is already running"
+        die_code 20 "Another profile, switch, rollback, or watchdog operation is already running"
     IMPORT_TMP=
     cleanup_import() {
         [ -z "$IMPORT_TMP" ] || rm -f "$IMPORT_TMP"
@@ -432,12 +434,12 @@ cmd_import() {
         die "Cannot prepare profile directory"
     TARGET="$PROFILE_DIR/$NAME.json"
     [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ] ||
-        die "Profile already exists: $NAME"
+        die_code 21 "Profile already exists: $NAME"
     IMPORT_TMP="$(mktemp "$PROFILE_DIR/.import.XXXXXX")" ||
         die "Cannot create import staging file"
     import_happ_profile "$INPUT" "$NAME" "$COUNTRY" "$IMPORT_TMP" ||
-        die "Invalid or unsupported HAPP/Xray VLESS+REALITY file"
-    validate_profile "$IMPORT_TMP" || die "Imported profile is incomplete"
+        die_code 22 "Invalid or unsupported HAPP/Xray VLESS+REALITY file"
+    validate_profile "$IMPORT_TMP" || die_code 22 "Imported profile is incomplete"
     mv "$IMPORT_TMP" "$TARGET" || die "Cannot store imported profile"
 
     watchdog_profile_order_add "$NAME" ||
@@ -488,7 +490,12 @@ cmd_doctor() {
         CACHE_OK="$(doctor_bool test -r "${OVERFOG_CACHE_FILE:-/etc/sing-box/cache.db}")"
         CONNECTIVITY_OK="$(doctor_bool check_connectivity)"
         EXIT_IP="$(get_exit_ip 2>/dev/null || true)"
-        EXIT_IP_OK="$(printf '%s\n' "$EXIT_IP" | awk -F. 'NF == 4 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255 {print "true"; next} {print "false"}')"
+        EXIT_IP_OK=false
+        if printf '%s\n' "$EXIT_IP" | valid_ipv4_response; then
+            EXIT_IP_OK=true
+        else
+            EXIT_IP=
+        fi
         FIREWALL_ZONE_OK="$(doctor_bool check_firewall_singbox)"
         FIREWALL_FORWARD_OK="$(doctor_bool check_firewall_forwarding)"
         ACTIVE="$(active_profile)"
@@ -595,7 +602,7 @@ cmd_watchdog() {
             jq 'del(.cooldown)' "$WATCHDOG_STATE_FILE"
             ;;
         configure)
-            acquire_operation_lock || die "Another profile, switch, rollback, or watchdog operation is already running"
+            acquire_operation_lock || die_code 20 "Another profile, switch, rollback, or watchdog operation is already running"
             trap release_operation_lock 0 1 2 15
             watchdog_configure "${2:-}" "${3:-}" "${4:-}" "${5:-}" ||
                 die "Usage: overfogctl watchdog configure ENABLED INTERVAL FAILURE_THRESHOLD COOLDOWN"
@@ -630,7 +637,7 @@ cmd_watchdog() {
             fi
             ;;
         profile-add)
-            acquire_operation_lock || die "Another profile, switch, rollback, or watchdog operation is already running"
+            acquire_operation_lock || die_code 20 "Another profile, switch, rollback, or watchdog operation is already running"
             trap release_operation_lock 0 1 2 15
             PROFILE_NAME="${2:-}"
             [ -n "$PROFILE_NAME" ] || die "Usage: overfogctl watchdog profile-add PROFILE"
@@ -641,7 +648,7 @@ cmd_watchdog() {
             echo "Watchdog profile added: $PROFILE_NAME"
             ;;
         profile-remove)
-            acquire_operation_lock || die "Another profile, switch, rollback, or watchdog operation is already running"
+            acquire_operation_lock || die_code 20 "Another profile, switch, rollback, or watchdog operation is already running"
             trap release_operation_lock 0 1 2 15
             PROFILE_NAME="${2:-}"
             [ -n "$PROFILE_NAME" ] || die "Usage: overfogctl watchdog profile-remove PROFILE"
@@ -651,7 +658,7 @@ cmd_watchdog() {
             echo "Watchdog profile removed: $PROFILE_NAME"
             ;;
         profile-move)
-            acquire_operation_lock || die "Another profile, switch, rollback, or watchdog operation is already running"
+            acquire_operation_lock || die_code 20 "Another profile, switch, rollback, or watchdog operation is already running"
             trap release_operation_lock 0 1 2 15
             PROFILE_NAME="${2:-}"
             DIRECTION="${3:-}"

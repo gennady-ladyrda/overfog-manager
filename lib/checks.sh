@@ -27,22 +27,27 @@ check_basic_runtime() {
 
 check_connectivity() {
     command -v curl >/dev/null 2>&1 || return 1
-    curl -4 --http1.1 -k --connect-timeout 10 \
+    curl -4 --http1.1 --fail --connect-timeout 10 --max-time 15 \
         https://example.com/ -o /dev/null >/dev/null 2>&1
 }
 
 get_exit_ip() {
-    curl -4 -s --connect-timeout 10 https://api.ipify.org
+    curl -4 --fail -s --connect-timeout 10 --max-time 15 https://api.ipify.org
+}
+
+valid_ipv4_response() {
+    awk -F. '
+        NR == 1 && NF == 4 &&
+        $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ &&
+        $3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ &&
+        $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255 { valid = 1 }
+        END { exit !(NR == 1 && valid) }
+    '
 }
 
 check_exit_ip() {
     ip_address="$(get_exit_ip)" || return 1
-    printf '%s\n' "$ip_address" | awk -F. '
-        NF == 4 &&
-        $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ &&
-        $3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ &&
-        $1 <= 255 && $2 <= 255 && $3 <= 255 && $4 <= 255
-    '
+    printf '%s\n' "$ip_address" | valid_ipv4_response
 }
 
 check_firewall_singbox() {
@@ -81,7 +86,7 @@ check_firewall_forwarding() {
 check_direct_probe() {
     url="$1"
     [ -n "$url" ] || return 0
-    curl -4 --http1.1 -k --connect-timeout 10 \
+    curl -4 --http1.1 -k --fail --connect-timeout 10 --max-time 15 \
         "$url" -o /dev/null >/dev/null 2>&1
 }
 

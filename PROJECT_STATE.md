@@ -73,3 +73,16 @@ disclosures, and the submit guard. The LuCI group from rc.1 and the follow-up
 status rendering were deployed on Beryl AX. The owner confirmed that Test
 shows Last Operation on the phone and approved the updated layout. Doctor
 confirmed that `Avtovybor` remains healthy.
+
+## Recovery release candidate
+
+`v0.2.1-rc.1` from `fix/reliable-recovery` tightens the runtime checks and
+restores the previous state after a failed rollback or an interrupted
+activation. LuCI stages imports privately and shows safe error categories.
+The installer collects all choices before writing any group.
+
+Local tests covered rejected candidates, failed and interrupted switching,
+rollback recovery, invalid IPv4, and HTTP failure and timeout status. Beryl AX
+validated the staged CLI against the running connection, the Lua controller
+with synthetic upload and paste, and the installer in check-only and Abort
+modes. The release candidate has not been installed over the live manager.

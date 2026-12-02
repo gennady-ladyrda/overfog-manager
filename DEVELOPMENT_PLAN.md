@@ -18,8 +18,15 @@
 
 - [x] Verify the responsive layout and Test result on a phone in LuCI.
 
+- [x] Make activation and rollback recover from failed runtime checks and
+  handled interruption. Bound health probes and validate a single IPv4.
+- [x] Stage LuCI imports privately and require confirmation before installer
+  writes. Verified on OpenWrt with synthetic uploads and an Abort run.
+
 ## Pending verification
 
+- [ ] Install the recovery release candidate and verify an authenticated
+  browser flow.
 - [ ] Verify pasted grouped import in an authorized LuCI
   session on the native-URLTest implementation.
 - [ ] Test the published stable installer on additional OpenWrt devices. Record

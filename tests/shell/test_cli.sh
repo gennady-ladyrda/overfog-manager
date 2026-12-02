@@ -15,8 +15,8 @@ FAKE_BIN="$TMP_ROOT/bin"
 mkdir -p "$FAKE_BIN"
 cat > "$FAKE_BIN/sing-box" <<'EOF'
 #!/bin/sh
-[ "${1:-}" = "check" ] && exit 0
-exit 1
+[ "${1:-}" = "check" ] || exit 1
+[ "${TEST_REJECT_CONFIG:-0}" = 0 ]
 EOF
 chmod 0755 "$FAKE_BIN/sing-box"
 
@@ -102,6 +102,88 @@ OVERFOG_CONFIG="$TMP_ROOT/group-config.json" "$ROOT/overfogctl" profile-create c
 jq -e --slurpfile group "$GROUP" '
     .outbound == $group[0].outbound and .members == $group[0].members
 ' "$PROFILES/copied.json" >/dev/null
+
+# Exercise actual transaction commands with an isolated service.
+(
+    export OVERFOG_LIB_DIR="$TMP_ROOT/lib"
+    export OVERFOG_BACKUP_DIR="$TMP_ROOT/manual"
+    export TMPDIR="$TMP_ROOT"
+    cp -R "$ROOT/lib" "$OVERFOG_LIB_DIR"
+    export TEST_RESTARTS="$TMP_ROOT/restarts"
+    cat > "$OVERFOG_LIB_DIR/service.sh" <<'STUB'
+restart_singbox() { printf 'restart\n' >> "$TEST_RESTARTS"; }
+wait_for_basic_runtime() { return 0; }
+wait_for_full_runtime() {
+    case "${TEST_RUNTIME:-success}" in
+        fail) return 1 ;;
+        terminate) kill -TERM "$$"; return 1 ;;
+        *) return 0 ;;
+    esac
+}
+STUB
+    printf '%s\n' finland > "$ACTIVE"
+    if TEST_REJECT_CONFIG=1 "$ROOT/overfogctl" switch multi >/dev/null 2>&1; then
+        echo "switch accepted a rejected config" >&2
+        exit 1
+    fi
+    test ! -e "$TEST_RESTARTS"
+    cmp -s "$CONFIG" "$TMP_ROOT/single-config.json"
+    test "$(cat "$ACTIVE")" = finland
+    for failure in fail terminate; do
+        if TEST_RUNTIME="$failure" "$ROOT/overfogctl" switch multi >"$TMP_ROOT/switch.log" 2>&1; then
+            echo "switch unexpectedly accepted $failure" >&2
+            exit 1
+        fi
+        grep -q 'Previous configuration restored' "$TMP_ROOT/switch.log"
+        cmp -s "$CONFIG" "$TMP_ROOT/single-config.json"
+        test "$(cat "$ACTIVE")" = finland
+        test ! -e "$OVERFOG_OPERATION_LOCK_DIR"
+    done
+    "$ROOT/overfogctl" switch multi >/dev/null
+    test "$(cat "$ACTIVE")" = multi
+    cmp -s "$CONFIG" "$TMP_ROOT/group-config.json"
+    if TEST_RUNTIME=fail "$ROOT/overfogctl" rollback >"$TMP_ROOT/rollback.log" 2>&1; then
+        echo "rollback accepted failed connectivity" >&2
+        exit 1
+    fi
+    grep -q 'Previous configuration restored' "$TMP_ROOT/rollback.log"
+    test "$(cat "$ACTIVE")" = multi
+    cmp -s "$CONFIG" "$TMP_ROOT/group-config.json"
+    "$ROOT/overfogctl" rollback >/dev/null
+    test "$(cat "$ACTIVE")" = finland
+    cmp -s "$CONFIG" "$TMP_ROOT/single-config.json"
+    test ! -e "$OVERFOG_OPERATION_LOCK_DIR"
+    test -z "$(find "$TMP_ROOT" -maxdepth 1 -name 'overfog-switch.*' -print)"
+)
+rm -f "$ACTIVE"
+
+# Exit-IP verification requires one valid line and bounded HTTP probes.
+(
+    . "$ROOT/lib/checks.sh"
+    printf '192.0.2.1\n' | valid_ipv4_response
+    for response in '' 'not-an-ip' '192.0.2.256' '192.0.2.1
+192.0.2.2'; do
+        if printf '%s\n' "$response" | valid_ipv4_response; then
+            echo "invalid exit IPv4 was accepted" >&2
+            exit 1
+        fi
+    done
+    cat > "$FAKE_BIN/curl" <<'EOF'
+#!/bin/sh
+case " $* " in
+    *" --fail "*" --max-time "*) exit "${TEST_CURL_STATUS:-0}" ;;
+    *) exit 99 ;;
+esac
+EOF
+    chmod 0755 "$FAKE_BIN/curl"
+    check_connectivity
+    for status in 22 28; do
+        if TEST_CURL_STATUS="$status" check_connectivity; then
+            echo "HTTP failure or timeout was accepted" >&2
+            exit 1
+        fi
+    done
+)
 
 # A watchdog candidate can create recovery files before failing the switch.
 BACKUPS="$TMP_ROOT/automatic"
