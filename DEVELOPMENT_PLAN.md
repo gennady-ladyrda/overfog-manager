@@ -16,6 +16,8 @@
 
 - [x] Verify grouped file upload in authorized LuCI after installing rc.2.
 
+- [x] Verify the responsive layout and Test result on a phone in LuCI.
+
 ## Pending verification
 
 - [ ] Verify pasted grouped import in an authorized LuCI
@@ -24,8 +26,8 @@
   dependencies, installed groups, import, native selection, and rollback.
 - [ ] Validate an inactive-profile deletion from LuCI on a disposable profile.
 
-- [ ] Verify the responsive LuCI candidate on a phone in an authenticated
-  session, including import, switching, and failover controls.
+- [ ] Verify import, switching, and failover controls on a phone with the
+  responsive LuCI layout.
 
 ## Possible extensions
 

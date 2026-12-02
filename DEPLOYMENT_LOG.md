@@ -436,3 +436,18 @@ The downloaded installer and checksum were cleaned up.
 The router owner uploaded a fresh grouped profile through authenticated LuCI.
 The manager showed one inactive profile with 23 exits. The test profile was
 removed via the CLI and the active profile remained `Avtovybor`.
+
+## 2026-12-03 — responsive LuCI candidate on Beryl AX
+
+Installed only the LuCI group from the published `v0.1.13-rc.1` bundle.
+The template parsed and Doctor reported connectivity on `Avtovybor`.
+Checksums confirmed that the CLI, manager settings, live sing-box config,
+and active marker were unchanged. The installer backup is
+`/etc/sing-box/backups/overfog-manager-deploy/20261203-012713-installer-13812`.
+The temporary installer was removed.
+
+The status labels were differentiated from their values and Last Operation
+now has a dedicated result panel. It remains visible on initial load. The
+owner confirmed that Test shows the result on a phone and accepted the
+updated layout. The previous template is saved under
+`overfog-manager-deploy/luci-result.MFhApj`. Doctor confirmed connectivity.

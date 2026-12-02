@@ -12,8 +12,10 @@
   .overfog-page .of-panel > p + p { margin-block-start: .45rem; }
   .overfog-page .of-heading { justify-content: space-between; margin-block-end: .75rem; }
   .overfog-page .of-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .75rem; }
-  .overfog-page dt { font-size: .82em; margin: 0 0 .25rem; }
-  .overfog-page dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .overfog-page .of-status dt { font-size: .75em; font-weight: 650; letter-spacing: .04em; margin: 0 0 .25rem; opacity: .8; text-transform: uppercase; }
+  .overfog-page .of-status dd { margin: 0; font-size: 1.05em; font-weight: 700; overflow-wrap: anywhere; }
+  .overfog-page .of-operation-result { border-inline-start: .2rem solid var(--of-accent); border-radius: .4rem; background: color-mix(in srgb, currentColor 8%, transparent); margin-block-start: .6rem; padding: .65rem .8rem; overflow-wrap: anywhere; }
+  .overfog-page .of-operation-result.is-empty { border-inline-start-color: var(--of-border); }
   .overfog-page .of-active { border: 1px solid var(--of-border); border-radius: 1rem; display: inline-block; font-size: .78em; padding: .18rem .55rem; margin-block-start: .25rem; }
   .overfog-page .of-profile-list { list-style: none; padding: 0; margin: 0; }
   .overfog-page .of-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(13rem, auto); align-items: center; gap: .65rem 1rem; border-top: 1px solid var(--of-border); padding: .8rem 0; }
@@ -70,9 +72,13 @@
     </dl>
   </section>
 
-  <% if action_output and action_output ~= "" then %>
-  <section class="of-panel" role="status"><h3><%:Last operation%></h3><p><%=pcdata(action_output)%></p></section>
-  <% end %>
+  <% local has_result = action_output and action_output ~= "" %>
+  <section class="of-panel">
+    <h3><%:Last operation%></h3>
+    <div class="of-operation-result<%=has_result and "" or " is-empty"%>" role="status">
+      <% if has_result then %><%=pcdata(action_output)%><% else %><%:No operation result for this page.%><% end %>
+    </div>
+  </section>
 
   <section class="of-panel">
     <div class="of-heading">
