@@ -63,3 +63,11 @@
   and rollback results.
 - Track broader compatibility in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
   See [DEPLOYMENT_LOG.md](DEPLOYMENT_LOG.md) for older milestones and evidence.
+
+## Responsive LuCI candidate
+
+`v0.1.13-rc.1` is the preview release from `feat/luci-responsive-ui`.
+The router Lua parser rendered the template with synthetic data. Firefox
+checked 320, 390, and 1024 px layouts with the Beryl AX theme stylesheet,
+including long strings, disclosures, and the submit guard. Authenticated
+browser operations and live deployment of this UI remain unverified.

@@ -24,6 +24,9 @@
   dependencies, installed groups, import, native selection, and rollback.
 - [ ] Validate an inactive-profile deletion from LuCI on a disposable profile.
 
+- [ ] Verify the responsive LuCI candidate on a phone in an authenticated
+  session, including import, switching, and failover controls.
+
 ## Possible extensions
 
 - Evaluate Hysteria 2 conversion and test UDP connectivity on the verified

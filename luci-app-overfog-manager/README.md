@@ -8,6 +8,12 @@ file or paste import, protected deletion, watchdog order and settings,
 diagnostics, and rollback. Multi-exit imports appear as one automatic profile
 with an exit count. Runtime selection within the group happens inside sing-box.
 
+The status panel puts connectivity, active profile, and exit IP first. On
+narrow screens the profile list uses cards with grouped actions. On wider
+screens it uses compact rows. Delete is under **More** on inactive profiles.
+The stylesheet is scoped to the manager page and uses the active LuCI theme's
+text color.
+
 The package expects the CLI and its shared libraries to be installed at:
 
 - `/usr/bin/overfogctl`

@@ -1,118 +1,184 @@
 <%+header%>
 <% local token = form_token or ""; local pcdata = require("luci.xml").pcdata %>
 
-<style type="text/css">
+<style>
+  .overfog-page { --of-surface: color-mix(in srgb, currentColor 4%, transparent); --of-border: color-mix(in srgb, currentColor 18%, transparent); --of-accent: #1c63b5; max-width: 76rem; margin-inline: auto; }
+  .overfog-page *, .overfog-page *::before, .overfog-page *::after { box-sizing: border-box; }
+  .overfog-page h2, .overfog-page h3, .overfog-page p, .overfog-page dl { margin: 0; }
+  .overfog-page h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
+  .overfog-page h3 { font-size: 1.15rem; }
+  .overfog-page .of-panel { border: 1px solid var(--of-border); border-radius: .75rem; background: var(--of-surface); padding: 1rem; margin-block: .85rem; min-width: 0; }
+  .overfog-page .of-heading, .overfog-page .of-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+  .overfog-page .of-panel > p + p { margin-block-start: .45rem; }
+  .overfog-page .of-heading { justify-content: space-between; margin-block-end: .75rem; }
+  .overfog-page .of-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .75rem; }
+  .overfog-page dt { font-size: .82em; margin: 0 0 .25rem; }
+  .overfog-page dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .overfog-page .of-active { border: 1px solid var(--of-border); border-radius: 1rem; display: inline-block; font-size: .78em; padding: .18rem .55rem; margin-block-start: .25rem; }
+  .overfog-page .of-profile-list { list-style: none; padding: 0; margin: 0; }
+  .overfog-page .of-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(13rem, auto); align-items: center; gap: .65rem 1rem; border-top: 1px solid var(--of-border); padding: .8rem 0; }
+  .overfog-page .of-profile > *, .overfog-page .of-watchdog-row > * { min-width: 0; overflow-wrap: anywhere; }
+  .overfog-page .of-profile-name { font-weight: 700; }
+  .overfog-page .of-profile-meta { font-size: .88em; }
+  .overfog-page .of-actions { align-items: flex-start; justify-content: flex-end; }
+  .overfog-page .of-actions form { margin: 0; }
+  .overfog-page .of-button { appearance: none; display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .45rem .8rem; border: 1px solid var(--of-border); border-radius: .55rem; color: inherit; background: var(--of-surface); font: inherit; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
+  .overfog-page .of-button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+  .overfog-page .of-primary, .overfog-page .of-primary:hover { background: var(--of-accent); color: #fff; }
+  .overfog-page .of-button:focus-visible, .overfog-page summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .overfog-page .of-more { align-self: flex-start; }
+  .overfog-page .of-more summary { list-style: none; }
+  .overfog-page .of-more summary::-webkit-details-marker { display: none; }
+  .overfog-page .of-more form { margin-block-start: .35rem; }
+  .overfog-page .of-disclosure > summary { cursor: pointer; font-weight: 700; padding-block: .35rem; }
+  .overfog-page .of-disclosure[open] > summary { margin-block-end: .65rem; }
+  .overfog-page .of-fields { display: grid; gap: .7rem; margin-block: .75rem; }
+  .overfog-page .of-fields label { display: grid; gap: .25rem; min-width: 0; }
+  .overfog-page .of-fields :is(input:not([type=hidden]), textarea, select) { width: 100%; max-width: 100%; min-width: 0; min-height: 2.5rem; }
+  .overfog-page .of-fields textarea { resize: vertical; }
+  .overfog-page .of-watchdog-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .overfog-page .of-watchdog-list { padding-inline-start: 1.5rem; }
+  .overfog-page .of-watchdog-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; border-top: 1px solid var(--of-border); padding-block: .5rem; }
+  .overfog-page pre { margin: 0; max-width: 100%; overflow: auto; }
   #overfog-operation-overlay { align-items: center; background: rgba(0, 0, 0, .45); color: #fff; display: none; inset: 0; justify-content: center; position: fixed; text-align: center; z-index: 10000; }
   #overfog-operation-overlay.is-active { display: flex; }
-  #overfog-operation-overlay .overfog-operation-message { background: #333; border-radius: 4px; padding: 1.5em 2em; }
-  #overfog-operation-overlay .overfog-spinner { animation: overfog-spin 1s linear infinite; border: 3px solid rgba(255, 255, 255, .35); border-radius: 50%; border-top-color: #fff; display: inline-block; height: 1.5em; margin-right: .6em; vertical-align: middle; width: 1.5em; }
+  #overfog-operation-overlay .overfog-operation-message { background: #333; border-radius: .75rem; margin: 1rem; padding: 1.25rem; }
+  #overfog-operation-overlay .overfog-spinner { animation: overfog-spin 1s linear infinite; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; display: inline-block; height: 1.25em; margin-inline-end: .5em; vertical-align: middle; width: 1.25em; }
   @keyframes overfog-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #overfog-operation-overlay .overfog-spinner { animation: none; } }
+  @media (max-width: 700px) {
+    .overfog-page .of-profile { grid-template-columns: minmax(0, 1fr); border: 1px solid var(--of-border); border-radius: .65rem; margin-block: .55rem; padding: .75rem; }
+    .overfog-page .of-actions { justify-content: flex-start; }
+    .overfog-page .of-watchdog-row { display: grid; }
+  }
 </style>
 
 <div id="overfog-operation-overlay" aria-live="assertive" aria-modal="true" role="alertdialog">
   <div class="overfog-operation-message"><span class="overfog-spinner"></span><strong><%:Operation in progress%></strong><br /><%:Please wait. The interface is temporarily locked.%></div>
 </div>
 
-<h2><%:Overfog Manager%></h2>
-<p><%:Manage profiles and inspect the current VPN state.%></p>
-
-<div class="cbi-map">
-  <div class="cbi-section">
-    <h3><%:Current status%></h3>
-    <table class="table">
-      <tr><th><%:VPN configuration%></th><td><%=doctor.config_valid and "OK" or "ERROR"%></td><th><%:Active profile%></th><td><%=pcdata(doctor.active_profile or "-")%></td></tr>
-      <tr><th><%:sing-box%></th><td><%=doctor.process_running and "Running" or "Stopped"%></td><th><%:tun0%></th><td><%=doctor.tun0 and "Up" or "Down"%></td></tr>
-      <tr><th><%:Internet%></th><td><%=doctor.connectivity and "Available" or "Unavailable"%></td><th><%:Exit IP%></th><td><%=pcdata((doctor.exit_ip and doctor.exit_ip.value) or "-")%></td></tr>
-    </table>
-  </div>
+<div class="overfog-page">
+  <h2><%:Overfog Manager%></h2>
+  <section class="of-panel" aria-label="<%:Current status%>">
+    <dl class="of-status">
+      <div><dt><%:Internet%></dt><dd><%=doctor.connectivity and translate("Available") or translate("Unavailable")%></dd></div>
+      <div><dt><%:Active profile%></dt><dd><%=pcdata(doctor.active_profile or "-")%></dd></div>
+      <div><dt><%:Exit IP%></dt><dd><%=pcdata((doctor.exit_ip and doctor.exit_ip.value) or "-")%></dd></div>
+      <div><dt><%:VPN configuration%></dt><dd><%=doctor.config_valid and translate("OK") or translate("Error")%></dd></div>
+      <div><dt>sing-box</dt><dd><%=doctor.process_running and translate("Running") or translate("Stopped")%></dd></div>
+      <div><dt>tun0</dt><dd><%=doctor.tun0 and translate("Up") or translate("Down")%></dd></div>
+    </dl>
+  </section>
 
   <% if action_output and action_output ~= "" then %>
-  <div class="cbi-section"><h3><%:Last operation%></h3><pre><%=pcdata(action_output)%></pre></div>
+  <section class="of-panel" role="status"><h3><%:Last operation%></h3><p><%=pcdata(action_output)%></p></section>
   <% end %>
 
-  <div class="cbi-section">
-    <h3><%:Profiles%></h3>
+  <section class="of-panel">
+    <div class="of-heading">
+      <h3><%:Profiles%></h3>
+      <a class="of-button of-primary" href="#overfog-import"><%:Add profile%></a>
+    </div>
     <% if profile_list and #profile_list > 0 then %>
-    <table class="table">
-      <tr><th><%:Name%></th><th><%:Country%></th><th><%:Server%></th><th><%:Port%></th><th><%:Actions%></th></tr>
+    <ul class="of-profile-list">
       <% for _, profile in ipairs(profile_list) do %>
-      <tr>
-        <td><% if profile.active then %><strong>* </strong><% end %><%=pcdata(profile.name or "-")%></td>
-        <td><%=pcdata(profile.country or "-")%></td>
-        <td><%=pcdata(profile.mode == "auto" and ("Auto (" .. tostring(profile.endpoint_count) .. ")") or (profile.server or "-"))%></td>
-        <td><%=pcdata(tostring(profile.port or "-"))%></td>
-        <td>
-          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="test" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-apply" type="submit" value="<%:Test%>" /></form>
-          <% if not profile.active then %>
-          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="switch" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Switch%>" onclick="return confirm('<%:Switch profile and restart sing-box?%>');" /></form>
-          <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="profile-delete" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="cbi-button cbi-button-remove" type="submit" value="<%:Delete%>" onclick="return confirm('<%:Delete this profile and any rollback backups that restore it? This cannot be undone.%>');" /></form>
+      <li class="of-profile">
+        <div>
+          <div class="of-profile-name"><%=pcdata(profile.name or "-")%></div>
+          <% if profile.active then %><span class="of-active"><%:Active%></span><% end %>
+        </div>
+        <div class="of-profile-meta">
+          <% if profile.mode == "auto" then %>
+            <%:Automatic selection%> · <%=pcdata(tostring(profile.endpoint_count or 0))%> <%:exits%>
+          <% else %>
+            <%=pcdata(profile.server or "-")%><% if profile.port then %>:<%=pcdata(tostring(profile.port))%><% end %>
           <% end %>
-        </td>
-      </tr>
+          <% if profile.country and profile.country ~= "" then %> · <%=pcdata(profile.country)%><% end %>
+        </div>
+        <div class="of-actions">
+          <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="test" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="of-button" type="submit" value="<%:Test%>" /></form>
+          <% if not profile.active then %>
+          <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="switch" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="of-button of-primary" type="submit" value="<%:Switch%>" onclick="return confirm('<%:Switch profile and restart sing-box?%>');" /></form>
+          <details class="of-more"><summary class="of-button"><%:More%></summary>
+          <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="profile-delete" /><input type="hidden" name="confirm" value="1" /><input type="hidden" name="profile" value="<%=pcdata(profile.name or "")%>" /><input class="of-button" type="submit" value="<%:Delete%>" onclick="return confirm('<%:Delete this profile and any rollback backups that restore it? This cannot be undone.%>');" /></form>
+          </details>
+          <% end %>
+        </div>
+      </li>
       <% end %>
-    </table>
+    </ul>
     <% else %><p><%:No profiles found.%></p><% end %>
-  </div>
+  </section>
 
-  <div class="cbi-section"><details>
+  <details class="of-panel of-disclosure" id="overfog-import">
     <summary><strong><%:Add profile%></strong></summary>
     <p><%:Upload a HAPP/Xray JSON file or paste its contents. Multiple supported VLESS+REALITY exits are imported as one profile with automatic server selection.%></p>
     <form method="post" enctype="multipart/form-data">
       <input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="import" />
-      <p><label><%:JSON file%> <input type="file" name="happ_file" accept="application/json,.json" /></label></p>
-      <p><%:Or paste JSON:%></p><textarea name="happ_json" rows="8" cols="80" placeholder="{ ... }"></textarea>
-      <p><label><%:Country (optional)%> <input type="text" name="country" placeholder="FI" /></label></p>
-      <input class="cbi-button cbi-button-apply" type="submit" value="<%:Import profile%>" />
+      <div class="of-fields">
+        <label><%:JSON file%><input type="file" name="happ_file" accept="application/json,.json" /></label>
+        <label><%:Or paste JSON%><textarea name="happ_json" rows="6"></textarea></label>
+        <label><%:Country (optional)%><input type="text" name="country" placeholder="FI" /></label>
+      </div>
+      <input class="of-button of-primary" type="submit" value="<%:Import profile%>" />
     </form>
-  </details></div>
+  </details>
 
-  <div class="cbi-section"><details>
+  <details class="of-panel of-disclosure">
     <summary><strong><%:Automatic failover%></strong></summary>
     <p><%:New profiles are appended automatically. With one profile, health is checked but there is no fallback candidate.%></p>
-    <p><%:Watchdog:%> <strong><%=watchdog_config.enabled and "Enabled" or "Disabled"%></strong></p>
+    <p><%:Watchdog:%> <strong><%=watchdog_config.enabled and translate("Enabled") or translate("Disabled")%></strong></p>
     <% if watchdog_profiles and #watchdog_profiles > 0 then %>
-    <ol>
+    <ol class="of-watchdog-list">
       <% for index, item in ipairs(watchdog_profiles) do %>
-      <li><%=pcdata(item.name or "")%>
-        <% if index > 1 then %><form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="up" /><input class="cbi-button" type="submit" value="↑" title="<%:Move up%>" /></form><% end %>
-        <% if index < #watchdog_profiles then %><form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="down" /><input class="cbi-button" type="submit" value="↓" title="<%:Move down%>" /></form><% end %>
-        <form method="post" style="display:inline"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-remove" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Exclude%>" /></form>
-      </li>
+      <li><div class="of-watchdog-row"><strong><%=pcdata(item.name or "")%></strong><div class="of-actions">
+        <% if index > 1 then %><form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="up" /><input class="of-button" type="submit" value="↑" aria-label="<%:Move up%>" title="<%:Move up%>" /></form><% end %>
+        <% if index < #watchdog_profiles then %><form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-move" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input type="hidden" name="direction" value="down" /><input class="of-button" type="submit" value="↓" aria-label="<%:Move down%>" title="<%:Move down%>" /></form><% end %>
+        <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-remove" /><input type="hidden" name="profile" value="<%=pcdata(item.name or "")%>" /><input class="of-button" type="submit" value="<%:Exclude%>" /></form>
+      </div></div></li>
       <% end %>
     </ol>
     <% else %><p><%:No fallback profiles configured.%></p><% end %>
     <% if available_watchdog_profiles and #available_watchdog_profiles > 0 then %>
-    <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-add" /><select name="profile"><% for _, item in ipairs(available_watchdog_profiles) do %><option value="<%=pcdata(item.name or "")%>"><%=pcdata(item.name or "")%></option><% end %></select> <input class="cbi-button cbi-button-apply" type="submit" value="<%:Add to failover%>" /></form>
+    <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-add" /><div class="of-fields"><label><%:Profile%><select name="profile"><% for _, item in ipairs(available_watchdog_profiles) do %><option value="<%=pcdata(item.name or "")%>"><%=pcdata(item.name or "")%></option><% end %></select></label></div><input class="of-button of-primary" type="submit" value="<%:Add to failover%>" /></form>
     <% end %>
     <form method="post">
       <input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="watchdog-configure" />
-      <p><label><%:Watchdog state%>
+      <div class="of-fields of-watchdog-fields">
+      <label><%:Watchdog state%>
         <select name="watchdog_enabled"><option value="0"<%=watchdog_config.enabled and "" or " selected"%>><%:Disabled%></option><option value="1"<%=watchdog_config.enabled and " selected" or ""%>><%:Enabled%></option></select>
-      </label></p>
-      <p><label><%:Interval (seconds)%> <input type="number" min="1" name="watchdog_interval" value="<%=tostring(watchdog_config.interval or 60)%>" /></label></p>
-      <p><label><%:Failures before switch%> <input type="number" min="1" name="watchdog_threshold" value="<%=tostring(watchdog_config.failure_threshold or 3)%>" /></label></p>
-      <p><label><%:Cooldown (seconds)%> <input type="number" min="1" name="watchdog_cooldown" value="<%=tostring(watchdog_config.cooldown or 600)%>" /></label></p>
-      <input class="cbi-button cbi-button-apply" type="submit" value="<%:Save failover settings%>" />
+      </label>
+      <label><%:Interval (seconds)%> <input type="number" min="1" name="watchdog_interval" value="<%=tostring(watchdog_config.interval or 60)%>" /></label>
+      <label><%:Failures before switch%> <input type="number" min="1" name="watchdog_threshold" value="<%=tostring(watchdog_config.failure_threshold or 3)%>" /></label>
+      <label><%:Cooldown (seconds)%> <input type="number" min="1" name="watchdog_cooldown" value="<%=tostring(watchdog_config.cooldown or 600)%>" /></label>
+      </div>
+      <input class="of-button of-primary" type="submit" value="<%:Save failover settings%>" />
     </form>
-  </details></div>
+  </details>
 
-  <div class="cbi-section"><details>
+  <details class="of-panel of-disclosure">
     <summary><strong><%:Diagnostics%></strong></summary>
     <pre><%=pcdata(doctor_json or "{}")%></pre>
-  </details></div>
+  </details>
 
-  <div class="cbi-section"><details>
+  <details class="of-panel of-disclosure">
     <summary><strong><%:Recovery%></strong></summary>
     <p><%:Rollback restores the latest managed known-good configuration.%></p>
-    <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="rollback" /><input type="hidden" name="confirm" value="1" /><input class="cbi-button cbi-button-reset" type="submit" value="<%:Rollback%>" onclick="return confirm('<%:Restore the latest backup and restart sing-box?%>');" /></form>
-  </details></div>
+    <form method="post"><input type="hidden" name="token" value="<%=pcdata(token)%>" /><input type="hidden" name="action" value="rollback" /><input type="hidden" name="confirm" value="1" /><input class="of-button" type="submit" value="<%:Rollback%>" onclick="return confirm('<%:Restore the latest backup and restart sing-box?%>');" /></form>
+  </details>
 </div>
 
 <script type="text/javascript">
 (function() {
   var submitted = false;
   var overlay = document.getElementById("overfog-operation-overlay");
-  var forms = document.querySelectorAll(".cbi-map form[method='post']");
+  var forms = document.querySelectorAll(".overfog-page form[method='post']");
+  var importPanel = document.getElementById("overfog-import");
+  var addProfile = document.querySelector(".overfog-page a[href='#overfog-import']");
+
+  addProfile.addEventListener("click", function() {
+    importPanel.open = true;
+  });
 
   function lockInterface(event) {
     if (submitted) {
