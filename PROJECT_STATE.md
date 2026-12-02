@@ -15,11 +15,11 @@
 - The router has the native-URLTest implementation deployed from the branch.
   The published rc.2 installer itself has not been run on this device. The
   rc.1 installer was installed and checked previously.
-- The pre-URLTest configuration, active-profile marker, manager settings,
-  and replaced files are saved in
-  `/etc/sing-box/backups/overfog-manager-deploy/native-urltest.iJDOFG`.
-  The earlier sing-box package rollback is documented in
-  [DEPLOYMENT_LOG.md](DEPLOYMENT_LOG.md).
+- On 2026-12-03, the owner requested removal of all manager and sing-box
+  configuration backups. Only the previous sing-box package archive
+  (`rollback.apk`) remains in the backup directory. A future configuration
+  change needs a fresh recovery snapshot. The live configuration and all
+  profiles were preserved.
 
 ## Current behavior
 

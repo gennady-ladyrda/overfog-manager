@@ -414,3 +414,11 @@ old config and active marker. Active deletion was refused and inactive
 deletion succeeded in the isolated copy. The deployed Lua controller and
 template parsed. The router owner confirmed switching from an authenticated
 LuCI session. Browser import on this branch remains unverified.
+
+## 2026-12-03 — backup cleanup
+
+Removed manager deployment backups, manual and automatic sing-box snapshots,
+and loose historical configuration copies at the owner's request. Preserved
+the previous sing-box APK and all 30 production profiles. Checksums confirmed
+that live configurations and the active marker were unchanged. Doctor
+confirmed working connectivity on `Avtovybor`, with 74.0 MiB free on overlay.
