@@ -1,11 +1,10 @@
 # Release and installation
 
-The current test release is
-[Overfog Manager v0.1.12-rc.2](https://github.com/gennady-ladyrda/overfog-manager/releases/tag/v0.1.12-rc.2).
-It includes native selection through sing-box `urltest`. The branch was
-deployed and tested on Beryl AX with OpenWrt 25.12.5 and sing-box 1.14.6.
-See [PROJECT_STATE.md](PROJECT_STATE.md) for the distinction between branch
-deployment and installer verification.
+The current stable release is
+[Overfog Manager v0.1.12](https://github.com/gennady-ladyrda/overfog-manager/releases/tag/v0.1.12).
+It includes native selection through sing-box `urltest`. The implementation was
+tested as rc.2 on Beryl AX with OpenWrt 25.12.5 and sing-box 1.14.6.
+See [PROJECT_STATE.md](PROJECT_STATE.md) for the tested scenarios and device scope.
 
 The release installer updates Overfog Manager. Install or update sing-box
 separately when required. For manager upgrades, keep the existing
@@ -17,7 +16,7 @@ Download both assets from the release. As root:
 
 ```sh
 cd /tmp
-RELEASE_URL=https://github.com/gennady-ladyrda/overfog-manager/releases/download/v0.1.12-rc.2
+RELEASE_URL=https://github.com/gennady-ladyrda/overfog-manager/releases/download/v0.1.12
 curl -fL "$RELEASE_URL/overfog-manager-installer.run" -o overfog-manager-installer.run
 curl -fL "$RELEASE_URL/overfog-manager-installer.run.sha256" -o overfog-manager-installer.run.sha256
 sha256sum -c overfog-manager-installer.run.sha256

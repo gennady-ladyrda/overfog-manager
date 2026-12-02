@@ -2,11 +2,10 @@
 
 ## Release and live router
 
-- The latest published candidate is
-  [v0.1.12-rc.2](https://github.com/gennady-ladyrda/overfog-manager/releases/tag/v0.1.12-rc.2),
-  tagged at `864db0c` from `feat/native-urltest-profile`. GitHub Actions
-  completed successfully. The published installer and its SHA-256 were
-  downloaded and verified.
+- The first stable release is
+  [v0.1.12](https://github.com/gennady-ladyrda/overfog-manager/releases/tag/v0.1.12)
+  from `main`. Its implementation was verified as rc.2 on the Beryl AX.
+  The earlier rc.2 tag, `864db0c`, remains available for comparison.
 - On 2026-12-03, the Beryl AX ran OpenWrt 25.12.5 and sing-box 1.14.6. A
   read-only check confirmed `Avtovybor` active, its group and members matching
   the live configuration, and successful connectivity with a valid exit IPv4.
@@ -51,13 +50,15 @@
 - Automatic restoration after an emulated post-install connectivity failure,
   and active-profile deletion protection, in isolated router paths.
 - Deployed Lua controller and template parsed. The owner confirmed switching
-  from an authenticated LuCI session with the native group implementation.
+  from an authenticated LuCI session with the native group implementation,
+  and file upload through LuCI after installing the published rc.2 bundle.
+  The uploaded test profile contained 23 exits and was removed after verification.
 - Repository unit tests and the POSIX CLI integration suite passed.
 
 ## Next verification
 
-- Import a new grouped export using the authorized LuCI file and paste forms.
-- Run the published rc.2 installer on another supported OpenWrt installation.
+- Verify grouped import by pasting JSON in an authorized LuCI session.
+- Run the published stable installer on another OpenWrt installation.
   Record versions, installer inventory, group import, connectivity, switch,
   and rollback results.
 - Track broader compatibility in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).

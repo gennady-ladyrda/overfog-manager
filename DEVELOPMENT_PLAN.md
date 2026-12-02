@@ -14,11 +14,13 @@
   rollback backups. Verified installation of published rc.1 and rc.2 on
   Beryl AX, including checksum verification and post-install diagnostics.
 
+- [x] Verify grouped file upload in authorized LuCI after installing rc.2.
+
 ## Pending verification
 
-- [ ] Verify file upload and pasted grouped import in an authorized LuCI
+- [ ] Verify pasted grouped import in an authorized LuCI
   session on the native-URLTest implementation.
-- [ ] Test the published rc.2 installer on additional OpenWrt devices. Record
+- [ ] Test the published stable installer on additional OpenWrt devices. Record
   dependencies, installed groups, import, native selection, and rollback.
 - [ ] Validate an inactive-profile deletion from LuCI on a disposable profile.
 

@@ -432,3 +432,7 @@ matched their original checksums. Doctor confirmed connectivity on
 `Avtovybor` with 23 exits. Deployment backup:
 `/etc/sing-box/backups/overfog-manager-deploy/20261203-010403-installer-1255`.
 The downloaded installer and checksum were cleaned up.
+
+The router owner uploaded a fresh grouped profile through authenticated LuCI.
+The manager showed one inactive profile with 23 exits. The test profile was
+removed via the CLI and the active profile remained `Avtovybor`.
