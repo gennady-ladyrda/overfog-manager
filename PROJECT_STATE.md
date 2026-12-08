@@ -1,5 +1,24 @@
 # Overfog Manager — Current state
 
+## 2026-12-09 router recovery and installer update
+
+After the firmware update, the Beryl AX was on OpenWrt 25.12.6 with the
+manager installed but sing-box absent. The sing-box config, active marker, and
+two profile files remained on disk. Firmware `apk` offered sing-box 1.12.22;
+that version parsed the grouped config but Doctor reported failed connectivity
+and no valid exit IPv4. It was stopped before the compatible runtime was
+installed.
+
+The installer now requires sing-box 1.14.6 or newer. The release includes the
+official 1.14.6 OpenWrt APK for `aarch64_cortex-a53`, verified by its pinned
+upstream SHA-256. It rejects older firmware packages, checks the installed
+version and full grouped config, and enables/starts the service when a config
+exists. `v0.2.2-rc.4` was installed on Beryl AX. Doctor passed config,
+process, tun0, connectivity, profile drift, firewall, and exit IPv4 checks.
+The live config, active marker, and manager UCI settings matched their
+pre-install hashes. The protected recovery snapshot is
+`/etc/sing-box/backups/20261209-pre-v022rc1-install`.
+
 ## Release and live router
 
 - The first stable release is

@@ -13,6 +13,12 @@
 - [x] Interactive online/offline installer with checksum validation and
   rollback backups. Verified installation of published rc.1 and rc.2 on
   Beryl AX, including checksum verification and post-install diagnostics.
+- [x] Installer detects missing or outdated sing-box, requires version 1.14.6
+  or newer for grouped REALITY profiles, and installs the pinned upstream APK
+  on the verified `aarch64_cortex-a53` router when the firmware feed is old.
+  The installer validates the full config and starts the service before
+  updating manager files. Beryl AX confirmed 1.12.22 fails connectivity while
+  1.14.6 passes Doctor after installation.
 
 - [x] Verify grouped file upload in authorized LuCI after installing rc.2.
 
