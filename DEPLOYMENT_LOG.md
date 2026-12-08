@@ -446,8 +446,60 @@ and active marker were unchanged. The installer backup is
 `/etc/sing-box/backups/overfog-manager-deploy/20261203-012713-installer-13812`.
 The temporary installer was removed.
 
+## 2026-12-09 — sing-box package check and recovery
+
+After the router firmware update, the Overfog Manager CLI was present but
+sing-box and its init service were absent. The live config, active marker, and
+two profiles remained. The Beryl AX runs OpenWrt 25.12.6 (`aarch64_cortex-a53`);
+the configured firmware feed offered sing-box 1.12.22-r1.
+
+The first candidate installer installed 1.12.22-r1. `sing-box check` accepted
+the grouped config, but Doctor reported `connectivity: false` and an invalid
+exit IPv4, with REALITY verification failures in the runtime log. That
+candidate was stopped. This showed that syntax validation alone does not
+establish grouped REALITY compatibility.
+
+The final installer requires sing-box 1.14.6 or newer and bundles the official
+1.14.6 OpenWrt APK for `aarch64_cortex-a53`. Release CI checks its pinned
+SHA-256 before bundling it. The published `v0.2.2-rc.4` installer detected the
+outdated firmware package and the stopped service, upgraded to 1.14.6,
+validated the full grouped config, and started sing-box. Doctor then passed
+config, process, tun0, connectivity, active-profile match, firewall, and exit
+IPv4 checks. One urltest group and two profiles remained. SHA-256 checks
+confirmed that `/etc/sing-box/config.json`, `/etc/sing-box/active-profile`,
+and `/etc/config/overfog-manager` were unchanged.
+
+The pre-install recovery snapshot is
+`/etc/sing-box/backups/20261209-pre-v022rc1-install`. The rc.3 and rc.4
+deployment backups are under
+`/etc/sing-box/backups/overfog-manager-deploy/`.
+
+## 2026-12-09 — stable v0.2.2 control installation
+
+Installed the published stable `v0.2.2` bundle after verifying its release
+SHA-256 locally and on the Beryl AX. Check-only inventory reported sing-box
+1.14.6 as supported, the grouped config as valid, and the service running.
+Updated CLI, LuCI, and watchdog; kept manager configuration. Final Doctor
+passed config, process, tun0, connectivity, active-profile match, firewall,
+and exit IPv4 checks. One urltest group and two profiles remained. The live
+config, active marker, and manager UCI settings matched their recovery hashes.
+The stable deployment backup is
+`/etc/sing-box/backups/overfog-manager-deploy/20261209-022610-installer-20491`.
+Temporary installers were removed; the protected recovery snapshot remains.
+
 The status labels were differentiated from their values and Last Operation
 now has a dedicated result panel. It remains visible on initial load. The
 owner confirmed that Test shows the result on a phone and accepted the
 updated layout. The previous template is saved under
 `overfog-manager-deploy/luci-result.MFhApj`. Doctor confirmed connectivity.
+
+## 2026-12-03 — recovery candidate installation
+
+Installed CLI and LuCI from the published `v0.2.1-rc.1` bundle after
+verifying SHA-256 and confirming the group plan. The installer preserved
+watchdog service files and settings. The live config and active marker
+matched their original checksums, and Doctor confirmed connectivity,
+matching group state, and a valid exit IPv4 on `Avtovybor`. The Lua
+controller and installed template parsed. The backup is
+`/etc/sing-box/backups/overfog-manager-deploy/20261203-015309-installer-27493`.
+The temporary installer was removed.

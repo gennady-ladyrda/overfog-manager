@@ -39,7 +39,15 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           chmod 0755 scripts/build-installer.sh
-          VERSION="$VERSION" scripts/build-installer.sh
+          mkdir -p dist
+          SINGBOX_APK=dist/sing-box_1.14.6_openwrt_aarch64_cortex-a53.apk
+          curl -fL --retry 3 \
+            https://github.com/SagerNet/sing-box/releases/download/v1.14.6/sing-box_1.14.6_openwrt_aarch64_cortex-a53.apk \
+            -o "$SINGBOX_APK"
+          printf '%s  %s\n' \
+            159df5d58796580227896f900edd67e253ef2cef07cc99edbe174287c87deed9 \
+            "$SINGBOX_APK" | sha256sum -c -
+          VERSION="$VERSION" SINGBOX_APK="$SINGBOX_APK" scripts/build-installer.sh
           sha256sum dist/overfog-manager-installer.run
           cat dist/overfog-manager-installer.run.sha256
 

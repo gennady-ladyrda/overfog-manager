@@ -22,34 +22,59 @@ function action_overview()
 
     local action
     local action_output = ""
-    local upload_path = os.tmpname()
+    local upload_dir, upload_path
     local upload_file
     local upload_received = false
+    local upload_ok = true
     local session_token = dispatcher.context.authsession or ""
     local operation_name = "request"
     local operation_success = false
 
+    local operation_reason
+    local reasons = {
+        busy = "Another operation is running. Try again after it completes.",
+        duplicate = "A profile with this name already exists.",
+        invalid = "The profile or candidate configuration failed validation.",
+        runtime = "The configuration failed its runtime checks. Inspect the active profile and diagnostics.",
+        upload = "No complete import file was received.",
+        session = "The form session expired. Reload the page and try again."
+    }
+    local exit_reasons = {[20] = "busy", [21] = "duplicate", [22] = "invalid", [23] = "runtime"}
+
     local function run_operation(command)
-        operation_success = sys.call(command .. " >/dev/null 2>&1") == 0
+        local status = sys.call(command .. " >/dev/null 2>&1")
+        operation_success = status == 0
+        operation_reason = exit_reasons[status]
+    end
+
+    local function open_upload()
+        if not upload_dir then
+            upload_dir = sys.exec("mktemp -d /tmp/overfog-luci.XXXXXX 2>/dev/null")
+                :match("^(/tmp/overfog%-luci%.[%w]+)%s*$")
+            if upload_dir then upload_path = upload_dir .. "/profile.json" end
+        end
+        if upload_path then return io.open(upload_path, "w") end
     end
 
     if http.getenv("REQUEST_METHOD") == "POST" then
         http.setfilehandler(function(meta, chunk, eof)
             if meta and meta.name == "happ_file" and meta.file and meta.file ~= "" then
                 upload_received = true
-                upload_file = upload_file or io.open(upload_path, "w")
-                if chunk and upload_file then
-                    upload_file:write(chunk)
+                if not upload_ok then return end
+                upload_file = upload_file or open_upload()
+                upload_ok = upload_file ~= nil
+                if chunk and upload_file and not upload_file:write(chunk) then
+                    upload_ok = false
                 end
                 if eof and upload_file then
-                    upload_file:close()
+                    if not upload_file:close() then upload_ok = false end
                     upload_file = nil
                 end
             end
         end)
 
         if session_token == "" or http.formvalue("token") ~= session_token then
-            action_output = "Invalid or expired form token"
+            operation_reason = "session"
         else
             action = http.formvalue("action")
             local known_actions = {
@@ -113,26 +138,25 @@ function action_overview()
             local country = http.formvalue("country") or ""
             local pasted_json = http.formvalue("happ_json") or ""
             if upload_file then
-                upload_file:close()
-                upload_file = nil
-            end
-            if not upload_received then
-                fs.unlink(upload_path)
+                upload_ok = false
             end
             if not upload_received and pasted_json ~= "" then
-                local pasted_file = io.open(upload_path, "w")
+                local pasted_file = open_upload()
+                upload_ok = pasted_file ~= nil
                 if pasted_file then
-                    pasted_file:write(pasted_json)
-                    pasted_file:close()
+                    local wrote = pasted_file:write(pasted_json)
+                    local closed = pasted_file:close()
+                    upload_ok = wrote ~= nil and closed ~= nil
                 end
             end
-            if fs.access(upload_path) then
+            if upload_ok and upload_path then
                 local country_arg = ""
                 if country ~= "" then
                     country_arg = " --country " .. util.shellquote(country)
                 end
                 run_operation("/usr/bin/overfogctl import " .. util.shellquote(upload_path) .. country_arg)
-                fs.unlink(upload_path)
+            else
+                operation_reason = "upload"
             end
         end
         end
@@ -140,17 +164,20 @@ function action_overview()
         if upload_file then
             upload_file:close()
         end
-        fs.unlink(upload_path)
+        if upload_path then fs.unlink(upload_path) end
+        if upload_dir then fs.rmdir(upload_dir) end
+        local reason_query = operation_reason and ("&reason=" .. operation_reason) or ""
         http.redirect(dispatcher.build_url("admin", "services", "overfog-manager", "overview") ..
             "?operation=" .. operation_name .. "&result=" ..
-            (operation_success and "ok" or "failed"))
+            (operation_success and "ok" or "failed") .. reason_query)
         return
     end
 
     if http.formvalue("result") == "ok" then
         action_output = "Operation completed successfully. Refreshing this page will not repeat the request."
     elseif http.formvalue("result") == "failed" then
-        action_output = "Operation did not complete. The current router state is shown below."
+        action_output = reasons[http.formvalue("reason")] or
+            "Operation did not complete. The current router state is shown below."
     end
 
     local doctor = sys.exec("/usr/bin/overfogctl doctor --json 2>/dev/null")

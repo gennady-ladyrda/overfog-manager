@@ -24,7 +24,8 @@ sh ./overfog-manager-installer.run --check
 ```
 
 Review the inventory, then run `sh ./overfog-manager-installer.run` to choose
-the groups to install or update. The installer backs up replaced manager files
+the groups to install or update. Review the final group plan and confirm it
+when prompted by the recovery release candidate. The installer backs up replaced manager files
 and preserves the sing-box config, profile files, and active profile. It
 prints the backup location. After the update, run `overfogctl doctor` and
 remove the downloaded installer and checksum from `/tmp` when done.

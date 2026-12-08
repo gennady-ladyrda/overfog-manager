@@ -1,5 +1,28 @@
 # Overfog Manager — Current state
 
+## 2026-12-09 router recovery and installer update
+
+After the firmware update, the Beryl AX was on OpenWrt 25.12.6 with the
+manager installed but sing-box absent. The sing-box config, active marker, and
+two profile files remained on disk. Firmware `apk` offered sing-box 1.12.22;
+that version parsed the grouped config but Doctor reported failed connectivity
+and no valid exit IPv4. It was stopped before the compatible runtime was
+installed.
+
+The installer now requires sing-box 1.14.6 or newer. The release includes the
+official 1.14.6 OpenWrt APK for `aarch64_cortex-a53`, verified by its pinned
+upstream SHA-256. It rejects older firmware packages, checks the installed
+version and full grouped config, and enables/starts the service when a config
+exists. `v0.2.2-rc.4` was installed on Beryl AX. Doctor passed config,
+process, tun0, connectivity, profile drift, firewall, and exit IPv4 checks.
+The live config, active marker, and manager UCI settings matched their
+pre-install hashes. The protected recovery snapshot is
+`/etc/sing-box/backups/20261209-pre-v022rc1-install`.
+
+Stable `v0.2.2` was then published and control-installed on Beryl AX. Its
+installer updated CLI, LuCI, and watchdog while keeping manager UCI settings.
+Final Doctor passed all runtime, connectivity, profile, and firewall checks.
+
 ## Release and live router
 
 - The first stable release is
@@ -73,3 +96,20 @@ disclosures, and the submit guard. The LuCI group from rc.1 and the follow-up
 status rendering were deployed on Beryl AX. The owner confirmed that Test
 shows Last Operation on the phone and approved the updated layout. Doctor
 confirmed that `Avtovybor` remains healthy.
+
+## Recovery release candidate
+
+`v0.2.1-rc.1` from `fix/reliable-recovery` tightens the runtime checks and
+restores the previous state after a failed rollback or an interrupted
+activation. LuCI stages imports privately and shows safe error categories.
+The installer collects all choices before writing any group.
+
+Local tests covered rejected candidates, failed and interrupted switching,
+rollback recovery, invalid IPv4, and HTTP failure and timeout status. Beryl AX
+validated the staged CLI against the running connection, the Lua controller
+with synthetic upload and paste, and the installer in check-only and Abort
+modes. The published bundle was then installed on Beryl AX. CLI and LuCI
+were updated, and watchdog service files and settings were kept. The
+configuration and active marker matched their checksums. Doctor confirmed
+connectivity on Avtovybor. Authenticated browser operations on the installed
+candidate remain unverified.
