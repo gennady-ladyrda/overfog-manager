@@ -17,8 +17,8 @@
   or newer for grouped REALITY profiles, and installs the pinned upstream APK
   on the verified `aarch64_cortex-a53` router when the firmware feed is old.
   The installer validates the full config and starts the service before
-  updating manager files. Beryl AX confirmed 1.12.22 fails connectivity while
-  1.14.6 passes Doctor after installation.
+  updating manager files. Stable `v0.2.2` was control-installed on Beryl AX.
+  That router confirmed 1.12.22 fails connectivity while 1.14.6 passes Doctor.
 
 - [x] Verify grouped file upload in authorized LuCI after installing rc.2.
 

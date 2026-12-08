@@ -474,6 +474,19 @@ The pre-install recovery snapshot is
 deployment backups are under
 `/etc/sing-box/backups/overfog-manager-deploy/`.
 
+## 2026-12-09 — stable v0.2.2 control installation
+
+Installed the published stable `v0.2.2` bundle after verifying its release
+SHA-256 locally and on the Beryl AX. Check-only inventory reported sing-box
+1.14.6 as supported, the grouped config as valid, and the service running.
+Updated CLI, LuCI, and watchdog; kept manager configuration. Final Doctor
+passed config, process, tun0, connectivity, active-profile match, firewall,
+and exit IPv4 checks. One urltest group and two profiles remained. The live
+config, active marker, and manager UCI settings matched their recovery hashes.
+The stable deployment backup is
+`/etc/sing-box/backups/overfog-manager-deploy/20261209-022610-installer-20491`.
+Temporary installers were removed; the protected recovery snapshot remains.
+
 The status labels were differentiated from their values and Last Operation
 now has a dedicated result panel. It remains visible on initial load. The
 owner confirmed that Test shows the result on a phone and accepted the

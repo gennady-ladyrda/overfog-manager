@@ -19,6 +19,10 @@ The live config, active marker, and manager UCI settings matched their
 pre-install hashes. The protected recovery snapshot is
 `/etc/sing-box/backups/20261209-pre-v022rc1-install`.
 
+Stable `v0.2.2` was then published and control-installed on Beryl AX. Its
+installer updated CLI, LuCI, and watchdog while keeping manager UCI settings.
+Final Doctor passed all runtime, connectivity, profile, and firewall checks.
+
 ## Release and live router
 
 - The first stable release is
