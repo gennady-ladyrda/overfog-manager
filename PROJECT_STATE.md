@@ -85,4 +85,8 @@ Local tests covered rejected candidates, failed and interrupted switching,
 rollback recovery, invalid IPv4, and HTTP failure and timeout status. Beryl AX
 validated the staged CLI against the running connection, the Lua controller
 with synthetic upload and paste, and the installer in check-only and Abort
-modes. The release candidate has not been installed over the live manager.
+modes. The published bundle was then installed on Beryl AX. CLI and LuCI
+were updated, and watchdog service files and settings were kept. The
+configuration and active marker matched their checksums. Doctor confirmed
+connectivity on Avtovybor. Authenticated browser operations on the installed
+candidate remain unverified.

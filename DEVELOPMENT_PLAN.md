@@ -25,8 +25,8 @@
 
 ## Pending verification
 
-- [ ] Install the recovery release candidate and verify an authenticated
-  browser flow.
+- [ ] Verify an authenticated browser flow with the installed recovery
+  release candidate.
 - [ ] Verify pasted grouped import in an authorized LuCI
   session on the native-URLTest implementation.
 - [ ] Test the published stable installer on additional OpenWrt devices. Record

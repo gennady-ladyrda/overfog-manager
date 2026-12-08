@@ -451,3 +451,14 @@ now has a dedicated result panel. It remains visible on initial load. The
 owner confirmed that Test shows the result on a phone and accepted the
 updated layout. The previous template is saved under
 `overfog-manager-deploy/luci-result.MFhApj`. Doctor confirmed connectivity.
+
+## 2026-12-03 — recovery candidate installation
+
+Installed CLI and LuCI from the published `v0.2.1-rc.1` bundle after
+verifying SHA-256 and confirming the group plan. The installer preserved
+watchdog service files and settings. The live config and active marker
+matched their original checksums, and Doctor confirmed connectivity,
+matching group state, and a valid exit IPv4 on `Avtovybor`. The Lua
+controller and installed template parsed. The backup is
+`/etc/sing-box/backups/overfog-manager-deploy/20261203-015309-installer-27493`.
+The temporary installer was removed.
