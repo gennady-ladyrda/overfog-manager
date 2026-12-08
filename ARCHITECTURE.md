@@ -176,8 +176,19 @@ The installer collects every group choice before applying changes. It shows
 which groups will change and asks for confirmation. The backup-and-update
 choice creates a deployment backup and prints its path before replacing
 manager files. The installer never replaces `/etc/sing-box/config.json`, profile files, or `active-profile` as a
-side effect of installing the manager. Sing-box setup is a separate explicit
-operation.
+side effect of installing the manager. If the required runtime is absent,
+the installer includes its package installation in the confirmed change plan.
+
+Before applying manager files, the installer checks for both the `sing-box`
+executable and its init service. If either is missing on an APK-based OpenWrt
+firmware, it refreshes that firmware's package indexes and installs the
+`sing-box` package as a prerequisite. It then validates any existing
+`/etc/sing-box/config.json` with the installed binary. This check covers the
+whole configuration, including `urltest` groups and their managed members.
+If the firmware package cannot validate the existing configuration, manager
+files are left unchanged and the installer reports the incompatibility. The
+installer does not install a package from an unrelated feed or replace the
+sing-box configuration.
 
 Deployment backups are separate from sing-box recovery backups. The explicit
 `--prune-backups` option keeps the newest three installer backups. Regular

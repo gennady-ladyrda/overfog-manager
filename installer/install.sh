@@ -6,6 +6,8 @@ PAYLOAD_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 BACKUP_ROOT=${OVERFOG_DEPLOY_BACKUP_DIR:-/etc/sing-box/backups/overfog-manager-deploy}
 BACKUP_ID=$(date +%Y%m%d-%H%M%S)-installer-$$
 BACKUP_DIR="$BACKUP_ROOT/$BACKUP_ID"
+SINGBOX_CONFIG=${OVERFOG_SINGBOX_CONFIG:-/etc/sing-box/config.json}
+SINGBOX_INIT=${OVERFOG_SINGBOX_INIT:-/etc/init.d/sing-box}
 CHECK_ONLY=0
 PRUNE_BACKUPS=0
 
@@ -85,6 +87,46 @@ group_exists() {
     esac
 }
 
+singbox_runtime_present() {
+    command -v sing-box >/dev/null 2>&1 && [ -x "$SINGBOX_INIT" ]
+}
+
+singbox_package_candidate() {
+    command -v apk >/dev/null 2>&1 || return 1
+    apk search -x sing-box 2>/dev/null | grep -Eq '^sing-box-[0-9]'
+}
+
+singbox_config_valid() {
+    [ -r "$SINGBOX_CONFIG" ] || return 0
+    sing-box check -c "$SINGBOX_CONFIG" >/dev/null 2>&1
+}
+
+install_singbox() {
+    singbox_runtime_present && {
+        echo "sing-box is already installed."
+        return 0
+    }
+    command -v apk >/dev/null 2>&1 ||
+        die "sing-box is missing and this firmware has no supported apk package manager"
+
+    if ! singbox_package_candidate; then
+        echo "Refreshing package indexes to find a firmware-compatible sing-box package..."
+        apk update || die "Cannot refresh firmware package indexes; sing-box was not installed"
+    fi
+    singbox_package_candidate ||
+        die "No sing-box package is available for this firmware; manager files were not changed"
+    echo "Installing the sing-box package from the firmware repositories..."
+    apk add sing-box || die "Cannot install the sing-box package"
+
+    singbox_runtime_present ||
+        die "sing-box package installed but its executable or init service is missing"
+    if [ -r "$SINGBOX_CONFIG" ]; then
+        sing-box check -c "$SINGBOX_CONFIG" ||
+            die "Installed sing-box cannot validate the existing configuration; configuration was left untouched"
+    fi
+    echo "Installed sing-box and validated the existing configuration."
+}
+
 show_inventory() {
     echo "Overfog Manager installer"
     echo "========================="
@@ -98,7 +140,26 @@ show_inventory() {
             printf '%-14s: not installed\n' "$group"
         fi
     done
-    echo "sing-box config: $([ -e /etc/sing-box/config.json ] && echo present || echo missing)"
+    if singbox_runtime_present; then
+        echo "sing-box runtime: installed"
+        if [ -r "$SINGBOX_CONFIG" ]; then
+            if singbox_config_valid; then
+                echo "sing-box config: valid for the installed version"
+            else
+                echo "sing-box config: not accepted by the installed version"
+            fi
+        fi
+    else
+        echo "sing-box runtime: missing (the installer will try the firmware apk repository)"
+    fi
+    if singbox_package_candidate; then
+        printf 'sing-box package: available (%s)\n' "$(apk search -x sing-box 2>/dev/null | sed -n 's/^sing-box-//p' | head -n 1)"
+    elif command -v apk >/dev/null 2>&1; then
+        echo "sing-box package: not in the current index; the installer will refresh indexes"
+    else
+        echo "sing-box package: automatic installation unavailable"
+    fi
+    echo "sing-box config: $([ -e "$SINGBOX_CONFIG" ] && echo present || echo missing)"
     echo "active profile : $([ -r /etc/sing-box/active-profile ] && cat /etc/sing-box/active-profile || echo unknown)"
     echo
 }
@@ -197,7 +258,16 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
     exit 0
 fi
 
+if singbox_runtime_present && [ -r "$SINGBOX_CONFIG" ] && ! singbox_config_valid; then
+    die "Installed sing-box cannot validate the existing configuration; no manager files were changed"
+fi
+
 PLAN=
+if ! singbox_runtime_present; then
+    command -v apk >/dev/null 2>&1 ||
+        die "sing-box is missing and this firmware has no supported apk package manager"
+    PLAN="$PLAN sing-box:install"
+fi
 for group in cli luci watchdog configuration; do
     if group_exists "$group"; then
         choice="$(read_choice "$group exists: [k]eep [u]pdate [s]kip [a]bort: ")"
@@ -233,7 +303,11 @@ EOF2
     trap 'exit 1' 1 2 15
 
     for step in $PLAN; do
-        apply_group "${step%:*}" "${step#*:}"
+        if [ "${step%:*}" = "sing-box" ]; then
+            install_singbox
+        else
+            apply_group "${step%:*}" "${step#*:}"
+        fi
         APPLIED="$APPLIED ${step%:*}"
     done
     APPLY_COMPLETE=1

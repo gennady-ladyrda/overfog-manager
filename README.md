@@ -45,7 +45,12 @@ git diff --check
 ```
 
 The shell CLI itself requires the router's existing `jq`, `sing-box`, `pgrep`,
-and `ip` dependencies when run against the router.
+and `ip` dependencies when run against the router. The release installer
+checks the sing-box executable and init service, installs the firmware's
+`sing-box` package when either is missing on APK-based OpenWrt, and validates
+the existing configuration before it installs or updates manager files.
+Older package builds are accepted only if their own `sing-box check` accepts
+the complete configuration, including grouped outbounds.
 
 ## Import, automatic selection, and failover
 
