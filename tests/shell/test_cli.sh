@@ -97,6 +97,9 @@ fi
     generate_candidate "$CONFIG" "$GROUP" "$TMP_ROOT/group-config.json"
     generate_candidate "$TMP_ROOT/group-config.json" "$PROFILES/finland.json" "$TMP_ROOT/single-config.json"
 )
+jq -e '.log.level == "info"' "$TMP_ROOT/group-config.json" >/dev/null
+jq '.log.level = "info"' "$CONFIG" > "$TMP_ROOT/config-with-default-log-level.json"
+mv "$TMP_ROOT/config-with-default-log-level.json" "$CONFIG"
 jq -e --slurpfile base "$CONFIG" '. == $base[0]' "$TMP_ROOT/single-config.json" >/dev/null
 OVERFOG_CONFIG="$TMP_ROOT/group-config.json" "$ROOT/overfogctl" profile-create copied >/dev/null
 jq -e --slurpfile group "$GROUP" '

@@ -1,5 +1,19 @@
 # Deployment Log
 
+## 2026-12-09 — sing-box logging level
+
+The Beryl AX configuration used `debug` logging. Before changing it, the
+sing-box configuration and active profile marker were preserved under
+`/etc/sing-box/backups/20261209-log-level/`. The config was atomically updated
+to `info`, validated with `sing-box check`, and sing-box was restarted.
+
+Post-change Doctor checks passed for config validity, running process, `tun0`,
+cache, active profile and config match, connectivity, firewall zone and
+forwarding, and valid exit IPv4. The active profile marker was unchanged.
+Candidate generation now defaults an unspecified logging level to `info` and
+preserves an explicitly configured level. A pre-existing
+`/etc/sing-box/config.json.apk-new` file was observed and left untouched.
+
 ## 2026-09-21 — read-only CLI and LuCI deployment
 
 Target: GL-MT3000 router (address intentionally omitted).
@@ -483,9 +497,17 @@ Updated CLI, LuCI, and watchdog; kept manager configuration. Final Doctor
 passed config, process, tun0, connectivity, active-profile match, firewall,
 and exit IPv4 checks. One urltest group and two profiles remained. The live
 config, active marker, and manager UCI settings matched their recovery hashes.
-The stable deployment backup is
+The stable deployment backup was created at
 `/etc/sing-box/backups/overfog-manager-deploy/20261209-022610-installer-20491`.
 Temporary installers were removed; the protected recovery snapshot remains.
+
+## 2026-12-09 — installer backup cleanup
+
+At the owner's request, removed all eight `*-installer-*` directories from
+`/etc/sing-box/backups/overfog-manager-deploy/`, including the stable v0.2.2
+deployment backup. Verified that no installer backup directories remain.
+Kept the protected pre-install recovery snapshot and the sing-box rollback
+APK; the recovery snapshot manifest still verifies.
 
 The status labels were differentiated from their values and Last Operation
 now has a dedicated result panel. It remains visible on initial load. The

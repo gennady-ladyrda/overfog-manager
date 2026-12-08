@@ -37,5 +37,6 @@ generate_candidate() {
               then error("group member tag collides with an existing outbound")
               else . + $members end
           )
+        | .log = ((.log // {}) | if .level == null then .level = "info" else . end)
     ' "$base_config" > "$output"
 }
