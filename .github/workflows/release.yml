@@ -39,6 +39,7 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           chmod 0755 scripts/build-installer.sh
+          mkdir -p dist
           SINGBOX_APK=dist/sing-box_1.14.6_openwrt_aarch64_cortex-a53.apk
           curl -fL --retry 3 \
             https://github.com/SagerNet/sing-box/releases/download/v1.14.6/sing-box_1.14.6_openwrt_aarch64_cortex-a53.apk \
