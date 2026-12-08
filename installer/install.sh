@@ -8,6 +8,10 @@ BACKUP_ID=$(date +%Y%m%d-%H%M%S)-installer-$$
 BACKUP_DIR="$BACKUP_ROOT/$BACKUP_ID"
 SINGBOX_CONFIG=${OVERFOG_SINGBOX_CONFIG:-/etc/sing-box/config.json}
 SINGBOX_INIT=${OVERFOG_SINGBOX_INIT:-/etc/init.d/sing-box}
+SINGBOX_MIN_VERSION=1.14.6
+SINGBOX_UPSTREAM_VERSION=1.14.6
+SINGBOX_UPSTREAM_ARCH=aarch64_cortex-a53
+SINGBOX_UPSTREAM_APK="sing-box_${SINGBOX_UPSTREAM_VERSION}_openwrt_${SINGBOX_UPSTREAM_ARCH}.apk"
 CHECK_ONLY=0
 PRUNE_BACKUPS=0
 
@@ -91,9 +95,32 @@ singbox_runtime_present() {
     command -v sing-box >/dev/null 2>&1 && [ -x "$SINGBOX_INIT" ]
 }
 
+version_at_least() {
+    printf '%s\n' "$1" | awk -F '[.-]' '
+        ($1 + 0) > 1 ||
+        (($1 + 0) == 1 && ($2 + 0) > 14) ||
+        (($1 + 0) == 1 && ($2 + 0) == 14 && ($3 + 0) >= 6) { ok=1 }
+        END { exit !ok }
+    '
+}
+
+singbox_runtime_version() {
+    sing-box version 2>/dev/null | awk 'NR == 1 {print $NF}'
+}
+
+singbox_runtime_compatible() {
+    singbox_runtime_present || return 1
+    version_at_least "$(singbox_runtime_version)"
+}
+
 singbox_package_candidate() {
     command -v apk >/dev/null 2>&1 || return 1
     apk search -x sing-box 2>/dev/null | grep -Eq '^sing-box-[0-9]'
+}
+
+singbox_package_version() {
+    apk search -x sing-box 2>/dev/null |
+        sed -n 's/^sing-box-//p' | head -n 1
 }
 
 singbox_config_valid() {
@@ -102,29 +129,49 @@ singbox_config_valid() {
 }
 
 install_singbox() {
-    singbox_runtime_present && {
-        echo "sing-box is already installed."
+    if singbox_runtime_compatible; then
+        echo "sing-box $(singbox_runtime_version) is already installed."
+        singbox_config_valid ||
+            die "Installed sing-box cannot validate the existing configuration; manager files were not changed"
         return 0
-    }
+    fi
     command -v apk >/dev/null 2>&1 ||
         die "sing-box is missing and this firmware has no supported apk package manager"
 
     if ! singbox_package_candidate; then
-        echo "Refreshing package indexes to find a firmware-compatible sing-box package..."
+        echo "Refreshing package indexes to find sing-box $SINGBOX_MIN_VERSION or newer..."
         apk update || die "Cannot refresh firmware package indexes; sing-box was not installed"
     fi
-    singbox_package_candidate ||
-        die "No sing-box package is available for this firmware; manager files were not changed"
-    echo "Installing the sing-box package from the firmware repositories..."
-    apk add sing-box || die "Cannot install the sing-box package"
+    package_version=$(singbox_package_version)
+    if [ -n "$package_version" ] && version_at_least "$package_version"; then
+        echo "Installing sing-box $package_version from the firmware repositories..."
+        apk add sing-box || die "Cannot install the sing-box package"
+    else
+        case "$(sed -n '1p' /etc/apk/arch 2>/dev/null || true)" in
+            "$SINGBOX_UPSTREAM_ARCH")
+                upstream_apk="$PAYLOAD_ROOT/$SINGBOX_UPSTREAM_APK"
+                [ -r "$upstream_apk" ] ||
+                    die "Firmware offers sing-box ${package_version:-none}, below $SINGBOX_MIN_VERSION, and no verified compatible package is bundled"
+                echo "Firmware package ${package_version:-none} is too old; installing verified sing-box $SINGBOX_UPSTREAM_VERSION for $SINGBOX_UPSTREAM_ARCH..."
+                apk add --allow-untrusted "$upstream_apk" ||
+                    die "Cannot install the verified sing-box package"
+                ;;
+            *)
+                die "Firmware offers sing-box ${package_version:-none}, below $SINGBOX_MIN_VERSION, and no verified package is bundled for this architecture"
+                ;;
+        esac
+    fi
 
     singbox_runtime_present ||
         die "sing-box package installed but its executable or init service is missing"
+    installed_version=$(singbox_runtime_version)
+    version_at_least "$installed_version" ||
+        die "Installed sing-box $installed_version is below the required version $SINGBOX_MIN_VERSION"
     if [ -r "$SINGBOX_CONFIG" ]; then
         sing-box check -c "$SINGBOX_CONFIG" ||
-            die "Installed sing-box cannot validate the existing configuration; configuration was left untouched"
+            die "Installed sing-box cannot validate the existing configuration, including grouped outbounds; configuration was left untouched"
     fi
-    echo "Installed sing-box and validated the existing configuration."
+    echo "Installed sing-box $installed_version and validated the existing configuration."
 }
 
 show_inventory() {
@@ -141,7 +188,12 @@ show_inventory() {
         fi
     done
     if singbox_runtime_present; then
-        echo "sing-box runtime: installed"
+        current_version=$(singbox_runtime_version)
+        if version_at_least "$current_version"; then
+            echo "sing-box runtime: installed ($current_version; supported)"
+        else
+            echo "sing-box runtime: installed ($current_version; requires $SINGBOX_MIN_VERSION or newer)"
+        fi
         if [ -r "$SINGBOX_CONFIG" ]; then
             if singbox_config_valid; then
                 echo "sing-box config: valid for the installed version"
@@ -153,11 +205,20 @@ show_inventory() {
         echo "sing-box runtime: missing (the installer will try the firmware apk repository)"
     fi
     if singbox_package_candidate; then
-        printf 'sing-box package: available (%s)\n' "$(apk search -x sing-box 2>/dev/null | sed -n 's/^sing-box-//p' | head -n 1)"
+        candidate_version=$(singbox_package_version)
+        if version_at_least "$candidate_version"; then
+            printf 'sing-box package: available (%s)\n' "$candidate_version"
+        else
+            printf 'sing-box package: too old (%s; requires %s or newer)\n' "$candidate_version" "$SINGBOX_MIN_VERSION"
+        fi
     elif command -v apk >/dev/null 2>&1; then
         echo "sing-box package: not in the current index; the installer will refresh indexes"
     else
         echo "sing-box package: automatic installation unavailable"
+    fi
+    if [ "$(sed -n '1p' /etc/apk/arch 2>/dev/null || true)" = "$SINGBOX_UPSTREAM_ARCH" ] &&
+        [ -r "$PAYLOAD_ROOT/$SINGBOX_UPSTREAM_APK" ]; then
+        echo "verified compatible package fallback: bundled"
     fi
     echo "sing-box config: $([ -e "$SINGBOX_CONFIG" ] && echo present || echo missing)"
     echo "active profile : $([ -r /etc/sing-box/active-profile ] && cat /etc/sing-box/active-profile || echo unknown)"
@@ -258,12 +319,12 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
     exit 0
 fi
 
-if singbox_runtime_present && [ -r "$SINGBOX_CONFIG" ] && ! singbox_config_valid; then
+if singbox_runtime_compatible && [ -r "$SINGBOX_CONFIG" ] && ! singbox_config_valid; then
     die "Installed sing-box cannot validate the existing configuration; no manager files were changed"
 fi
 
 PLAN=
-if ! singbox_runtime_present; then
+if ! singbox_runtime_compatible; then
     command -v apk >/dev/null 2>&1 ||
         die "sing-box is missing and this firmware has no supported apk package manager"
     PLAN="$PLAN sing-box:install"

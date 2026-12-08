@@ -179,16 +179,24 @@ manager files. The installer never replaces `/etc/sing-box/config.json`, profile
 side effect of installing the manager. If the required runtime is absent,
 the installer includes its package installation in the confirmed change plan.
 
-Before applying manager files, the installer checks for both the `sing-box`
-executable and its init service. If either is missing on an APK-based OpenWrt
-firmware, it refreshes that firmware's package indexes and installs the
-`sing-box` package as a prerequisite. It then validates any existing
-`/etc/sing-box/config.json` with the installed binary. This check covers the
-whole configuration, including `urltest` groups and their managed members.
-If the firmware package cannot validate the existing configuration, manager
-files are left unchanged and the installer reports the incompatibility. The
-installer does not install a package from an unrelated feed or replace the
-sing-box configuration.
+Before applying manager files, the installer checks for the `sing-box`
+executable, its init service, and a supported runtime version. If the runtime
+is missing or older than 1.14.6 on an APK-based OpenWrt firmware, it refreshes
+the firmware's package indexes if needed and installs a compatible package.
+The firmware package is used only if its version is at least 1.14.6.
+Older firmware packages are rejected because they may parse grouped profiles
+but fail to establish REALITY connections. The release bundle includes the
+official sing-box 1.14.6 OpenWrt APK for `aarch64_cortex-a53`, verified by its
+published SHA-256 during release CI and again as part of the bundle, as a
+fallback for the verified router architecture. The installer permits this
+upstream APK only after the pinned checksum has been checked; other
+architectures require a compatible package in their configured firmware
+repository. After installation, the installer checks the runtime version and
+validates any existing `/etc/sing-box/config.json` with that binary. This
+check covers the whole configuration, including `urltest` groups and their
+managed members. If no compatible package is available or the binary rejects
+the existing configuration, manager files are left unchanged. The installer
+never replaces the sing-box configuration.
 
 Deployment backups are separate from sing-box recovery backups. The explicit
 `--prune-backups` option keeps the newest three installer backups. Regular

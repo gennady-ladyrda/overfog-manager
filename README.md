@@ -46,11 +46,13 @@ git diff --check
 
 The shell CLI itself requires the router's existing `jq`, `sing-box`, `pgrep`,
 and `ip` dependencies when run against the router. The release installer
-checks the sing-box executable and init service, installs the firmware's
-`sing-box` package when either is missing on APK-based OpenWrt, and validates
-the existing configuration before it installs or updates manager files.
-Older package builds are accepted only if their own `sing-box check` accepts
-the complete configuration, including grouped outbounds.
+checks the sing-box executable, init service, and version, and installs a
+compatible package on APK-based OpenWrt when sing-box is missing or too old.
+It validates the existing configuration before installing or updating
+manager files. It requires sing-box 1.14.6 or newer. Older builds can parse
+grouped profiles but fail with some REALITY endpoints. For firmware feeds
+that only provide an older version, the release includes the official 1.14.6
+OpenWrt APK for `aarch64_cortex-a53`, verified against the upstream SHA-256.
 
 ## Import, automatic selection, and failover
 
