@@ -140,6 +140,8 @@ class RepositoryFixturesTests(unittest.TestCase):
         self.assertIn("SINGBOX_MIN_VERSION=1.14.6", installer)
         self.assertIn("apk add --allow-untrusted", installer)
         self.assertIn("singbox_runtime_compatible", installer)
+        self.assertIn("start_singbox_service", installer)
+        self.assertIn("singbox_service_running", installer)
         self.assertIn("Installed sing-box cannot validate the existing configuration", installer)
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("SINGBOX_APK=dist/sing-box_1.14.6_openwrt_aarch64_cortex-a53.apk", workflow)

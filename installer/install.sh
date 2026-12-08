@@ -113,6 +113,25 @@ singbox_runtime_compatible() {
     version_at_least "$(singbox_runtime_version)"
 }
 
+singbox_service_running() {
+    pgrep -f '/usr/bin/sing-box run' >/dev/null 2>&1 &&
+        ip link show tun0 >/dev/null 2>&1
+}
+
+start_singbox_service() {
+    [ -r "$SINGBOX_CONFIG" ] || return 0
+    "$SINGBOX_INIT" enable || die "Cannot enable the sing-box service"
+    "$SINGBOX_INIT" start || die "Cannot start the sing-box service"
+    attempts=10
+    while [ "$attempts" -gt 0 ]; do
+        singbox_service_running && return 0
+        attempts=$((attempts - 1))
+        [ "$attempts" -gt 0 ] || break
+        sleep 1
+    done
+    die "sing-box did not start with the existing configuration"
+}
+
 singbox_package_candidate() {
     command -v apk >/dev/null 2>&1 || return 1
     apk search -x sing-box 2>/dev/null | grep -Eq '^sing-box-[0-9]'
@@ -133,6 +152,7 @@ install_singbox() {
         echo "sing-box $(singbox_runtime_version) is already installed."
         singbox_config_valid ||
             die "Installed sing-box cannot validate the existing configuration; manager files were not changed"
+        start_singbox_service
         return 0
     fi
     command -v apk >/dev/null 2>&1 ||
@@ -170,6 +190,7 @@ install_singbox() {
     if [ -r "$SINGBOX_CONFIG" ]; then
         sing-box check -c "$SINGBOX_CONFIG" ||
             die "Installed sing-box cannot validate the existing configuration, including grouped outbounds; configuration was left untouched"
+        start_singbox_service
     fi
     echo "Installed sing-box $installed_version and validated the existing configuration."
 }
@@ -199,6 +220,11 @@ show_inventory() {
                 echo "sing-box config: valid for the installed version"
             else
                 echo "sing-box config: not accepted by the installed version"
+            fi
+            if singbox_service_running; then
+                echo "sing-box service: running"
+            else
+                echo "sing-box service: stopped (the installer will start it)"
             fi
         fi
     else
@@ -328,6 +354,8 @@ if ! singbox_runtime_compatible; then
     command -v apk >/dev/null 2>&1 ||
         die "sing-box is missing and this firmware has no supported apk package manager"
     PLAN="$PLAN sing-box:install"
+elif [ -r "$SINGBOX_CONFIG" ] && ! singbox_service_running; then
+    PLAN="$PLAN sing-box:start"
 fi
 for group in cli luci watchdog configuration; do
     if group_exists "$group"; then
@@ -365,7 +393,10 @@ EOF2
 
     for step in $PLAN; do
         if [ "${step%:*}" = "sing-box" ]; then
-            install_singbox
+            case "${step#*:}" in
+                install) install_singbox ;;
+                start) start_singbox_service ;;
+            esac
         else
             apply_group "${step%:*}" "${step#*:}"
         fi

@@ -194,9 +194,11 @@ architectures require a compatible package in their configured firmware
 repository. After installation, the installer checks the runtime version and
 validates any existing `/etc/sing-box/config.json` with that binary. This
 check covers the whole configuration, including `urltest` groups and their
-managed members. If no compatible package is available or the binary rejects
-the existing configuration, manager files are left unchanged. The installer
-never replaces the sing-box configuration.
+managed members. When a config exists, it also enables and starts sing-box,
+then verifies the process and `tun0`. If no compatible package is available,
+the binary rejects the existing configuration, or the service does not start,
+manager files are left unchanged. The installer never replaces the sing-box
+configuration.
 
 Deployment backups are separate from sing-box recovery backups. The explicit
 `--prune-backups` option keeps the newest three installer backups. Regular
