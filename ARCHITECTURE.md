@@ -179,6 +179,11 @@ manager files. The installer never replaces `/etc/sing-box/config.json`, profile
 side effect of installing the manager. If the required runtime is absent,
 the installer includes its package installation in the confirmed change plan.
 
+When the manager generates a candidate from a sing-box configuration without
+an explicit logging level, it sets `log.level` to `info`. Existing explicit
+logging levels are preserved. Debug logging is therefore not enabled by
+default for newly generated configurations.
+
 Before applying manager files, the installer checks for the `sing-box`
 executable, its init service, and a supported runtime version. If the runtime
 is missing or older than 1.14.6 on an APK-based OpenWrt firmware, it refreshes
