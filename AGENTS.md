@@ -24,7 +24,7 @@ verification, [ARCHITECTURE.md](ARCHITECTURE.md) for design constraints, and
 
 ## Verified router environment
 
-- GL.iNet GL-MT3000 (Beryl AX), OpenWrt 25.12.5, `mediatek/filogic`,
+- GL.iNet GL-MT3000 (Beryl AX), OpenWrt 25.12.6, `mediatek/filogic`,
   `aarch64_cortex-a53`, kernel 6.12.94, package manager `apk`.
 - sing-box 1.14.6 with gVisor and uTLS. The manager and the sing-box package
   have separate installation paths.
@@ -36,6 +36,10 @@ verification, [ARCHITECTURE.md](ARCHITECTURE.md) for design constraints, and
   exceptions. Preserve the persistent rule-set cache at `/etc/sing-box/cache.db`.
 - The VPN route targets tag `overfog`. That tag can be a single VLESS exit
   or a sing-box `urltest` group. The live routing rules are authoritative.
+- AmneziaWG tools and kernel modules are installed separately by the owner.
+  No AmneziaWG interface or LuCI protocol package was present on 2026-12-12.
+  Do not assume that AmneziaWG is configured or alter the sing-box routing
+  and firewall while troubleshooting it.
 
 ## Implementation constraints
 

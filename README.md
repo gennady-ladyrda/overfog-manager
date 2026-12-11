@@ -1,9 +1,9 @@
 # overfog-manager
 
 CLI and LuCI manager for sing-box VLESS+REALITY profiles on OpenWrt. The
-verified target is the GL.iNet Beryl AX (GL-MT3000) running OpenWrt 25.12.5
-and sing-box 1.14.6. For the latest test release and installation instructions,
-see [RELEASE.md](RELEASE.md).
+verified target is the GL.iNet Beryl AX (GL-MT3000) running OpenWrt 25.12.6
+and sing-box 1.14.6. For the latest stable release and installation
+instructions, see [RELEASE.md](RELEASE.md).
 
 ## Commands
 

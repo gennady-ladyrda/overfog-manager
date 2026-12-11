@@ -1,5 +1,27 @@
 # Overfog Manager — Current state
 
+## 2026-12-12 current router check
+
+The Beryl AX has stable Overfog Manager `v0.2.2`, OpenWrt 25.12.6, and
+sing-box 1.14.6. The manager reports sing-box running and `tun0` up. Sing-box
+logging is set to `info`, and candidate configs default an unspecified
+`log.level` to `info`.
+
+The owner installed `amneziawg-tools`, `kmod-amneziawg`, `kmod-wireguard`, and
+`wireguard-tools`. The AmneziaWG command is present, but `luci-proto-amneziawg`
+is not installed, no AmneziaWG network interface is configured, and the
+configured APK index did not return that LuCI package. No AmneziaWG routing or
+firewall changes were made. Preserve the existing sing-box TUN and routing
+until a separate AmneziaWG routing plan is agreed.
+
+All installer backup directories were removed at the owner's request. The
+current recovery snapshots are `/etc/sing-box/backups/20261209-pre-v022rc1-install`
+and `/etc/sing-box/backups/20261209-log-level`; the former's
+`MANIFEST.sha256` passed verification on 2026-12-12. The installer-backup
+directory contains no installer backups; it retains a LuCI template recovery
+directory. The previous sing-box package archive remains under
+`/etc/sing-box/backups/sing-box-upgrade.OjgCpg`.
+
 ## 2026-12-09 router recovery and installer update
 
 After the firmware update, the Beryl AX was on OpenWrt 25.12.6 with the
@@ -25,7 +47,7 @@ Final Doctor passed all runtime, connectivity, profile, and firewall checks.
 
 ## Release and live router
 
-- The first stable release is
+- The initial stable release was
   [v0.1.12](https://github.com/gennady-ladyrda/overfog-manager/releases/tag/v0.1.12)
   from `main`. Its implementation was verified as rc.2 on the Beryl AX.
   The earlier rc.2 tag, `864db0c`, remains available for comparison.

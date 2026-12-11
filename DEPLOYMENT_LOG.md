@@ -1,19 +1,5 @@
 # Deployment Log
 
-## 2026-12-09 — sing-box logging level
-
-The Beryl AX configuration used `debug` logging. Before changing it, the
-sing-box configuration and active profile marker were preserved under
-`/etc/sing-box/backups/20261209-log-level/`. The config was atomically updated
-to `info`, validated with `sing-box check`, and sing-box was restarted.
-
-Post-change Doctor checks passed for config validity, running process, `tun0`,
-cache, active profile and config match, connectivity, firewall zone and
-forwarding, and valid exit IPv4. The active profile marker was unchanged.
-Candidate generation now defaults an unspecified logging level to `info` and
-preserves an explicitly configured level. A pre-existing
-`/etc/sing-box/config.json.apk-new` file was observed and left untouched.
-
 ## 2026-09-21 — read-only CLI and LuCI deployment
 
 Target: GL-MT3000 router (address intentionally omitted).
@@ -437,7 +423,7 @@ the previous sing-box APK and all 30 production profiles. Checksums confirmed
 that live configurations and the active marker were unchanged. Doctor
 confirmed working connectivity on `Avtovybor`, with 74.0 MiB free on overlay.
 
-## Published rc.2 installation
+## 2026-12-03 — published rc.2 installation
 
 Verified both GitHub release assets and installed the published rc.2 bundle on
 Beryl AX. Updated CLI, LuCI, and watchdog, and kept the existing manager
@@ -458,6 +444,17 @@ The template parsed and Doctor reported connectivity on `Avtovybor`.
 Checksums confirmed that the CLI, manager settings, live sing-box config,
 and active marker were unchanged. The installer backup is
 `/etc/sing-box/backups/overfog-manager-deploy/20261203-012713-installer-13812`.
+The temporary installer was removed.
+
+## 2026-12-03 — recovery candidate installation
+
+Installed CLI and LuCI from the published `v0.2.1-rc.1` bundle after
+verifying SHA-256 and confirming the group plan. The installer preserved
+watchdog service files and settings. The live config and active marker
+matched their original checksums, and Doctor confirmed connectivity,
+matching group state, and a valid exit IPv4 on `Avtovybor`. The Lua
+controller and installed template parsed. The backup is
+`/etc/sing-box/backups/overfog-manager-deploy/20261203-015309-installer-27493`.
 The temporary installer was removed.
 
 ## 2026-12-09 — sing-box package check and recovery
@@ -515,13 +512,25 @@ owner confirmed that Test shows the result on a phone and accepted the
 updated layout. The previous template is saved under
 `overfog-manager-deploy/luci-result.MFhApj`. Doctor confirmed connectivity.
 
-## 2026-12-03 — recovery candidate installation
+## 2026-12-09 — sing-box logging level
 
-Installed CLI and LuCI from the published `v0.2.1-rc.1` bundle after
-verifying SHA-256 and confirming the group plan. The installer preserved
-watchdog service files and settings. The live config and active marker
-matched their original checksums, and Doctor confirmed connectivity,
-matching group state, and a valid exit IPv4 on `Avtovybor`. The Lua
-controller and installed template parsed. The backup is
-`/etc/sing-box/backups/overfog-manager-deploy/20261203-015309-installer-27493`.
-The temporary installer was removed.
+The Beryl AX configuration used `debug` logging. Before changing it, the
+sing-box configuration and active profile marker were preserved under
+`/etc/sing-box/backups/20261209-log-level/`. The config was atomically updated
+to `info`, validated with `sing-box check`, and sing-box was restarted.
+
+Post-change Doctor checks passed for config validity, running process, `tun0`,
+cache, active profile and config match, connectivity, firewall zone and
+forwarding, and valid exit IPv4. The active profile marker was unchanged.
+Candidate generation now defaults an unspecified logging level to `info` and
+preserves an explicitly configured level. A pre-existing
+`/etc/sing-box/config.json.apk-new` file was observed and left untouched.
+
+## 2026-12-12 — read-only AmneziaWG package check
+
+At the owner's request for setup guidance, a read-only check found
+`amneziawg-tools`, `kmod-amneziawg`, `kmod-wireguard`, and `wireguard-tools`
+installed. The `awg` command is present. `luci-proto-amneziawg` was not
+installed and did not appear in the configured APK index; no AmneziaWG UCI
+interface was configured. The existing sing-box service was running with
+`tun0` up and `log.level` set to `info`. No router settings were changed.
